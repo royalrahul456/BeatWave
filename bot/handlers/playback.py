@@ -22,9 +22,15 @@ def clean_md(text: str) -> str:
 
 def make_app_button(chat: types.Chat, room_id: str, text: str = "🌊 Open Music Room") -> InlineKeyboardButton:
     """
-    Creates an inline button launching the native Telegram Mini App.
-    Uses web_app=WebAppInfo to open the player directly in Telegram without external redirects.
+    Creates an inline button compatible with both Private DMs and Group Chats.
+    Telegram Bot API forbids web_app=WebAppInfo buttons inside group/supergroup chats
+    (returns BUTTON_TYPE_INVALID). In groups, use t.me/<bot>?start=<room_id> which
+    always works without BotFather short-name setup and opens the room's WebApp in DM.
     """
+    bot_user = bot_settings.BOT_USERNAME or "BeatWave_app"
+    is_group = chat.type in ("group", "supergroup", "channel")
+    if is_group:
+        return InlineKeyboardButton(text=text, url=f"https://t.me/{bot_user}?start={room_id}")
     app_url = f"{bot_settings.MINI_APP_URL}?room_id={room_id}"
     return InlineKeyboardButton(text=text, web_app=WebAppInfo(url=app_url))
 
