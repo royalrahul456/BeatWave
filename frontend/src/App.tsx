@@ -415,6 +415,7 @@ export const App: React.FC = () => {
     setActiveTab('now_playing');
   }, [handleRequestTrack]);
 
+  const [isSliding, setIsSliding] = useState(false);
   const tabIndex = activeTab === 'home' ? 0 : activeTab === 'now_playing' ? 1 : activeTab === 'search' ? 2 : 3;
 
   const handleTabClick = (tab: 'home' | 'now_playing' | 'search' | 'profile') => {
@@ -422,7 +423,9 @@ export const App: React.FC = () => {
       try {
         (window as any).Telegram?.WebApp?.HapticFeedback?.selectionChanged?.();
       } catch (_) {}
+      setIsSliding(true);
       setActiveTab(tab);
+      setTimeout(() => setIsSliding(false), 380);
     }
   };
 
@@ -549,33 +552,33 @@ export const App: React.FC = () => {
         />
       </div>
 
-      {/* Floating Frosted Pastel-Glass Navigation Slide Bar */}
+      {/* Floating Apple Liquid Glass Navigation Bar (Prismatic dispersion & spring droplet lens) */}
       <div className="fixed bottom-4 left-4 right-4 z-40 flex items-center gap-2.5 max-w-md mx-auto pointer-events-auto">
         {/* Main Frosted Glass Pill Dock */}
-        <nav className="relative flex-1 h-[68px] rounded-[36px] apple-glass-dock flex items-center p-1.5">
-          {/* Fluid Sliding Frosted Pastel Lens */}
+        <nav className="relative flex-1 h-[68px] rounded-[34px] apple-glass-dock flex items-center p-1">
+          {/* Fluid Sliding Optical Glass Droplet Lens */}
           <div 
-            className="absolute inset-y-1.5 left-1.5 pointer-events-none transition-transform will-change-transform z-0"
+            className="absolute inset-y-[-4px] left-1 pointer-events-none transition-transform will-change-transform z-20"
             style={{
-              width: 'calc((100% - 12px) / 4)',
-              transform: `translateX(calc(${tabIndex} * 100%))`,
-              transitionDuration: '420ms',
-              transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+              width: 'calc((100% - 8px) / 4)',
+              transform: `translateX(calc(${tabIndex} * 100%)) scale(${isSliding ? '1.14, 1.10' : '1.03, 1.04'})`,
+              transitionDuration: '460ms',
+              transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
             }}
           >
             <div className="w-full h-full px-0.5">
-              <div className="w-full h-full rounded-[28px] apple-glass-lens relative flex flex-col items-center justify-between py-1 overflow-hidden">
-                {/* Soft luminous top rim highlight */}
-                <div className="w-9 h-[2.5px] rounded-full bg-pink-100/55 blur-[0.3px] z-10" />
+              <div className="w-full h-full rounded-[32px] apple-glass-lens relative flex flex-col items-center justify-between py-1.5 overflow-hidden">
+                {/* Top specular meniscus */}
+                <div className="w-10 h-[2px] rounded-full bg-white/70 blur-[0.2px] z-10" />
                 
-                {/* Soft pastel pink + theme radial glow */}
+                {/* Subtle theme aura inside lens */}
                 <div 
-                  className="absolute inset-0 rounded-[28px] opacity-45 blur-md pointer-events-none"
-                  style={{ background: `radial-gradient(circle at 50% 45%, rgba(249, 168, 212, 0.48) 0%, ${activeThemeConfig.primary}30 55%, transparent 80%)` }}
+                  className="absolute inset-0 rounded-[32px] opacity-25 blur-sm pointer-events-none"
+                  style={{ background: `radial-gradient(circle at 50% 50%, ${activeThemeConfig.primary} 0%, transparent 72%)` }}
                 />
 
-                {/* Soft bottom rim highlight */}
-                <div className="w-7 h-[2px] rounded-full bg-white/25 z-10" />
+                {/* Bottom specular meniscus */}
+                <div className="w-8 h-[1.5px] rounded-full bg-white/35 z-10" />
               </div>
             </div>
           </div>
