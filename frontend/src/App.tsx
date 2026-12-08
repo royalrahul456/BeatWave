@@ -7,6 +7,7 @@ import { NowPlaying } from './components/NowPlaying';
 import { SearchView } from './components/SearchView';
 import { ProfileView } from './components/ProfileView';
 import { AudioPlayer } from './components/AudioPlayer';
+import { MiniPlayer } from './components/MiniPlayer';
 import { PlaylistModal } from './components/PlaylistModal';
 
 export const App: React.FC = () => {
@@ -519,6 +520,16 @@ export const App: React.FC = () => {
           />
         )}
       </main>
+
+      {/* Floating Mini-Player Bar (when browsing outside Music tab) */}
+      {activeTab !== 'now_playing' && room?.playback_state?.current_queue_item?.track && (
+        <MiniPlayer
+          room={room}
+          theme={activeThemeConfig}
+          onExpand={() => handleTabClick('now_playing')}
+          onControlAction={handleControlAction}
+        />
+      )}
 
       {/* Bottom Synchronized Audio Streaming Engine */}
       <div className="fixed bottom-24 left-0 right-0 z-30 px-4 pointer-events-auto">

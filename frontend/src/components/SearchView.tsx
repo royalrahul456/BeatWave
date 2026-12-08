@@ -72,8 +72,8 @@ export const SearchView: React.FC<SearchViewProps> = ({ onSearch, onRequestTrack
   };
 
   const popularHits = [
-    'Starboy', 'Faded Alan Walker', 'Blinding Lights', 'Shape of You',
-    'Stay Justin Bieber', 'As It Was', 'Levitating Dua Lipa'
+    'Get Lucky', 'Counting Stars', 'Queen', 'Pink Floyd',
+    'Avicii', 'Beethoven', 'Mozart', 'Vivaldi'
   ];
 
   return (

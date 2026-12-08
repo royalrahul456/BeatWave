@@ -219,6 +219,12 @@ async def get_room_queue(
     return [QueueItemResponse.model_validate(item) for item in items]
 
 
+@router.get("/catalogue")
+async def get_catalogue():
+    """Returns the curated BeatWave repo tracks and genre playlists."""
+    return provider_service.get_catalogue()
+
+
 @router.post("/rooms/{room_id}/search", response_model=SearchResponse)
 async def search_catalogue(
     room_id: uuid.UUID,
@@ -383,6 +389,42 @@ async def set_loop(
     if not success or not playback:
         raise HTTPException(status_code=400, detail=msg)
 
+    return await get_room_state(room_id, user=user, db=db)
+
+
+@router.post("/rooms/{room_id}/controls/shuffle", response_model=PlaybackStateResponse)
+async def shuffle_playback(
+    room_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    is_dj = await room_service.is_dj_or_admin(db, room_id, user.id)
+    if not is_dj:
+        raise HTTPException(status_code=403, detail="Only the DJ can control playback")
+
+    success, msg, playback = await playback_service.shuffle_queue(db, room_id)
+    if not success or not playback:
+        raise HTTPException(status_code=400, detail=msg)
+
+    await db.commit()
+    return await get_room_state(room_id, user=user, db=db)
+
+
+@router.post("/rooms/{room_id}/controls/previous", response_model=PlaybackStateResponse)
+async def previous_playback(
+    room_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    is_dj = await room_service.is_dj_or_admin(db, room_id, user.id)
+    if not is_dj:
+        raise HTTPException(status_code=403, detail="Only the DJ can control playback")
+
+    success, msg, playback = await playback_service.previous(db, room_id)
+    if not success or not playback:
+        raise HTTPException(status_code=400, detail=msg)
+
+    await db.commit()
     return await get_room_state(room_id, user=user, db=db)
 
 

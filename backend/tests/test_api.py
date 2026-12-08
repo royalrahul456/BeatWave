@@ -93,3 +93,67 @@ async def test_telegram_session_and_room_flow():
         )
         assert resume_res.status_code == 200
         assert resume_res.json()["status"] == "playing"
+
+
+@pytest.mark.asyncio
+async def test_curated_catalogue_and_shuffle_previous_controls():
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        # 1. Catalogue endpoint returns 13 repo tracks & 4 genre playlists
+        cat_res = await client.get("/api/v1/catalogue")
+        assert cat_res.status_code == 200
+        cat_data = cat_res.json()
+        assert len(cat_data["tracks"]) == 13
+        assert len(cat_data["playlists"]) == 4
+
+        # 2. Authenticate and create room
+        sess_res = await client.post(
+            "/api/v1/telegram/session",
+            json={"init_data": "demo_init_data"}
+        )
+        token = sess_res.json()["token"]
+        room_res = await client.post(
+            "/api/v1/rooms/group/987654321?title=Repo+Music+Room",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        room_id = room_res.json()["id"]
+
+        # 3. Search curated track "Get Lucky"
+        search_res = await client.post(
+            f"/api/v1/rooms/{room_id}/search",
+            json={"query": "Get Lucky"},
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        assert search_res.status_code == 200
+        results = search_res.json()["results"]
+        assert results[0]["provider"] == "beatwave_repo"
+        assert results[0]["title"] == "Get Lucky"
+
+        # 4. Queue 3 repo tracks
+        for tid in ["rn_1", "rn_2", "rn_3"]:
+            req = await client.post(
+                f"/api/v1/rooms/{room_id}/requests",
+                json={"provider": "beatwave_repo", "provider_track_id": tid, "play_now": False},
+                headers={"Authorization": f"Bearer {token}"}
+            )
+            assert req.status_code == 200
+
+        # 5. Shuffle upcoming queue
+        shuf_res = await client.post(
+            f"/api/v1/rooms/{room_id}/controls/shuffle",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        assert shuf_res.status_code == 200
+
+        # 6. Skip and Previous track
+        skip_res = await client.post(
+            f"/api/v1/rooms/{room_id}/controls/skip",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        assert skip_res.status_code == 200
+
+        prev_res = await client.post(
+            f"/api/v1/rooms/{room_id}/controls/previous",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        assert prev_res.status_code == 200
+        assert prev_res.json()["status"] == "playing"

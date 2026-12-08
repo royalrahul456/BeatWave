@@ -24,87 +24,214 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [addedIds, setAddedIds] = useState<Set<string>>(new Set());
 
-  const displayName = user?.display_name || user?.username || "James Wilson";
+  const displayName = user?.display_name || user?.username || "Listener";
   const userPhoto = user?.photo_url || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80";
 
-  const categories = ['All', 'Party', 'New Artists', 'Sad', 'Pop', 'Rock', 'Electronic'];
+  const categories = ['All', 'Pop', 'Rock', 'Classic', 'Baroque'];
+
+  const REPO_BASE = "https://raw.githubusercontent.com/m-inan/react-native-music-app/master/data";
 
   const popularSongs: Track[] = [
     {
-      id: "p1",
-      provider: "youtube",
-      provider_track_id: "viimfQi_pUw",
-      title: "Ocean Eyes",
-      artist: "Billie Eilish • Soft rock",
-      duration_ms: 200000,
-      artwork_url: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=400&q=80",
+      id: "rn_1",
+      provider: "beatwave_repo",
+      provider_track_id: "rn_1",
+      title: "Get Lucky",
+      artist: "Daft Punk ft. Pharrell Williams",
+      album: "Pop",
+      duration_ms: 249000,
+      artwork_url: `${REPO_BASE}/artworks/getlucky.png`,
+      audio_url: `${REPO_BASE}/sounds/getlucky.mp3`,
       availability_status: "available"
     },
     {
-      id: "p2",
-      provider: "youtube",
-      provider_track_id: "kJQP7kiw5Fk",
-      title: "Circles Run",
-      artist: "Post Malone • Fan fav",
-      duration_ms: 215000,
-      artwork_url: "https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=400&q=80",
+      id: "rn_2",
+      provider: "beatwave_repo",
+      provider_track_id: "rn_2",
+      title: "Counting Stars",
+      artist: "OneRepublic",
+      album: "Pop",
+      duration_ms: 258000,
+      artwork_url: `${REPO_BASE}/artworks/countingstars.jpg`,
+      audio_url: `${REPO_BASE}/sounds/countingstars.mp3`,
       availability_status: "available"
     },
     {
-      id: "p3",
-      provider: "youtube",
-      provider_track_id: "4NRXx6U8ABQ",
-      title: "Blinding Light",
-      artist: "The Weeknd • Top hit",
-      duration_ms: 200000,
-      artwork_url: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400&q=80",
+      id: "rn_3",
+      provider: "beatwave_repo",
+      provider_track_id: "rn_3",
+      title: "Lights",
+      artist: "Ellie Goulding",
+      album: "Pop",
+      duration_ms: 242000,
+      artwork_url: `${REPO_BASE}/artworks/lights.jpg`,
+      audio_url: `${REPO_BASE}/sounds/lights.mp3`,
       availability_status: "available"
     },
     {
-      id: "p4",
-      provider: "youtube",
-      provider_track_id: "60ItHLz5WEA",
-      title: "Faded",
-      artist: "Alan Walker • Electro",
-      duration_ms: 212000,
-      artwork_url: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&q=80",
-      availability_status: "available"
-    },
-    {
-      id: "p5",
-      provider: "youtube",
-      provider_track_id: "34Na4j8AVgA",
-      title: "Starboy",
-      artist: "The Weeknd • Synthpop",
+      id: "rn_4",
+      provider: "beatwave_repo",
+      provider_track_id: "rn_4",
+      title: "Grenade",
+      artist: "Bruno Mars",
+      album: "Pop",
       duration_ms: 230000,
-      artwork_url: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=400&q=80",
+      artwork_url: `${REPO_BASE}/artworks/grenade.jpg`,
+      audio_url: `${REPO_BASE}/sounds/grenade.mp3`,
+      availability_status: "available"
+    },
+    {
+      id: "rn_5",
+      provider: "beatwave_repo",
+      provider_track_id: "rn_5",
+      title: "Addicted To You",
+      artist: "Avicii",
+      album: "Pop",
+      duration_ms: 146000,
+      artwork_url: `${REPO_BASE}/artworks/addictedtoyou.jpg`,
+      audio_url: `${REPO_BASE}/sounds/addictedtoyou.mp3`,
+      availability_status: "available"
+    },
+    {
+      id: "rn_6",
+      provider: "beatwave_repo",
+      provider_track_id: "rn_6",
+      title: "Renegades",
+      artist: "X Ambassadors",
+      album: "Pop",
+      duration_ms: 200000,
+      artwork_url: `${REPO_BASE}/artworks/renegades.jpg`,
+      audio_url: `${REPO_BASE}/sounds/renegades.mp3`,
+      availability_status: "available"
+    },
+    {
+      id: "rn_7",
+      provider: "beatwave_repo",
+      provider_track_id: "rn_7",
+      title: "Riptide",
+      artist: "Vance Joy",
+      album: "Pop",
+      duration_ms: 198000,
+      artwork_url: `${REPO_BASE}/artworks/riptide.jpg`,
+      audio_url: `${REPO_BASE}/sounds/riptide.mp3`,
+      availability_status: "available"
+    },
+    {
+      id: "rn_8",
+      provider: "beatwave_repo",
+      provider_track_id: "rn_8",
+      title: "Dont Stop Me Now",
+      artist: "Queen",
+      album: "Rock",
+      duration_ms: 212000,
+      artwork_url: `${REPO_BASE}/artworks/dontstopmenow.jpg`,
+      audio_url: `${REPO_BASE}/sounds/dontstopmenow.mp3`,
+      availability_status: "available"
+    },
+    {
+      id: "rn_9",
+      provider: "beatwave_repo",
+      provider_track_id: "rn_9",
+      title: "Another Brick In The Wall",
+      artist: "Pink Floyd",
+      album: "Rock",
+      duration_ms: 236000,
+      artwork_url: `${REPO_BASE}/artworks/anotherbrickinthewall.jpg`,
+      audio_url: `${REPO_BASE}/sounds/anotherbrickinthewall.mp3`,
+      availability_status: "available"
+    },
+    {
+      id: "rn_10",
+      provider: "beatwave_repo",
+      provider_track_id: "rn_10",
+      title: "Piano Sonata No. 1",
+      artist: "Ludwig van Beethoven",
+      album: "Classic",
+      duration_ms: 1072000,
+      artwork_url: `${REPO_BASE}/artworks/pianosonata.jpg`,
+      audio_url: `${REPO_BASE}/sounds/pianosonata.mp3`,
+      availability_status: "available"
+    },
+    {
+      id: "rn_11",
+      provider: "beatwave_repo",
+      provider_track_id: "rn_11",
+      title: "Symphony No. 40 in G minor",
+      artist: "Wolfgang Amadeus Mozart",
+      album: "Classic",
+      duration_ms: 1585000,
+      artwork_url: `${REPO_BASE}/artworks/symphony.jpg`,
+      audio_url: `${REPO_BASE}/sounds/symphony.mp3`,
+      availability_status: "available"
+    },
+    {
+      id: "rn_12",
+      provider: "beatwave_repo",
+      provider_track_id: "rn_12",
+      title: "Violin Sonata No. 2",
+      artist: "Johann Sebastian Bach",
+      album: "Baroque",
+      duration_ms: 1476000,
+      artwork_url: `${REPO_BASE}/artworks/violinsonata.jpg`,
+      audio_url: `${REPO_BASE}/sounds/violinsonata.mp3`,
+      availability_status: "available"
+    },
+    {
+      id: "rn_13",
+      provider: "beatwave_repo",
+      provider_track_id: "rn_13",
+      title: "Cello Sonata No. 3",
+      artist: "Antonio Vivaldi",
+      album: "Baroque",
+      duration_ms: 887000,
+      artwork_url: `${REPO_BASE}/artworks/cellosonata.jpg`,
+      audio_url: `${REPO_BASE}/sounds/cellosonata.mp3`,
       availability_status: "available"
     }
   ];
+
+  const filteredSongs = selectedCategory === 'All'
+    ? popularSongs
+    : popularSongs.filter((s) => s.album === selectedCategory || (selectedCategory === 'Pop' && s.provider_track_id === 'rn_8'));
 
   const favoritePlaylists = [
     {
       id: "f1",
-      title: "Rok Anthems",
-      subtitle: "Rock • Classic • Hits • 22k Likes",
-      artwork: "https://images.unsplash.com/photo-1465847899084-d164df4dedc6?w=300&q=80",
-      track: popularSongs[0]
+      title: "Pop Essentials",
+      subtitle: "Daft Punk • OneRepublic • Ellie Goulding • 8 Tracks",
+      artwork: `${REPO_BASE}/artworks/getlucky.png`,
+      tracks: popularSongs.slice(0, 8)
     },
     {
       id: "f2",
-      title: "Night Drive Vibes",
-      subtitle: "Synthwave • Chill • 18k Likes",
-      artwork: "https://images.unsplash.com/photo-1508739773434-c26b3d09e071?w=300&q=80",
-      track: popularSongs[2]
+      title: "Rock Anthems",
+      subtitle: "Queen • Pink Floyd • High-Energy Classics",
+      artwork: `${REPO_BASE}/artworks/dontstopmenow.jpg`,
+      tracks: popularSongs.slice(7, 9)
     },
     {
       id: "f3",
-      title: "Midnight Tokyo FM",
-      subtitle: "Lo-Fi • Future Funk • 35k Likes",
-      artwork: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=300&q=80",
-      track: popularSongs[3]
+      title: "Classical Masterworks",
+      subtitle: "Beethoven • Mozart • Full Symphonies",
+      artwork: `${REPO_BASE}/artworks/pianosonata.jpg`,
+      tracks: popularSongs.slice(9, 11)
+    },
+    {
+      id: "f4",
+      title: "Baroque Focus",
+      subtitle: "Bach • Vivaldi • Deep Study & Chill",
+      artwork: `${REPO_BASE}/artworks/violinsonata.jpg`,
+      tracks: popularSongs.slice(11, 13)
     }
   ];
+
+  const handlePlayGenrePlaylist = async (tracksList: Track[]) => {
+    if (tracksList.length === 0) return;
+    onSelectTrackDirect(tracksList[0]);
+    for (let i = 1; i < tracksList.length; i++) {
+      await onRequestTrack(tracksList[i].provider, tracksList[i].provider_track_id);
+    }
+  };
 
   const handleQueueTrack = async (e: React.MouseEvent, track: Track) => {
     e.stopPropagation();
@@ -183,19 +310,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="relative w-full flex gap-3 overflow-x-auto no-scrollbar pb-1">
           {/* Main Hero Card */}
           <div 
-            onClick={() => onSelectTrackDirect(popularSongs[2])}
+            onClick={() => onSelectTrackDirect(popularSongs[0])}
             className="relative min-w-[88%] sm:min-w-[90%] h-44 rounded-[28px] overflow-hidden apple-glass-card border border-white/15 p-5 shadow-2xl flex flex-col justify-center cursor-pointer group flex-shrink-0"
           >
-            {/* Background concert/singer photo & gradient overlay */}
+            {/* Background artwork & gradient overlay */}
             <img
-              src="https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=800&q=80"
-              alt="Performer on stage"
+              src={popularSongs[0].artwork_url}
+              alt="Get Lucky"
               className="absolute inset-0 w-full h-full object-cover object-right opacity-45 group-hover:scale-105 transition-transform duration-700 pointer-events-none"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/70 to-transparent pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/75 to-transparent pointer-events-none" />
 
             {/* Banner text & Play Button */}
-            <div className="relative z-10 max-w-[200px] space-y-3">
+            <div className="relative z-10 max-w-[210px] space-y-3">
               <span 
                 className="text-[10px] font-bold uppercase tracking-wider block"
                 style={{ color: theme.primary }}
@@ -203,12 +330,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 Featured Room Stream
               </span>
               <h4 className="text-lg font-extrabold text-white leading-snug tracking-tight">
-                30 Day Free Trial Only For You
+                Get Lucky &amp; Curated Hits
               </h4>
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  onSelectTrackDirect(popularSongs[2]);
+                  onSelectTrackDirect(popularSongs[0]);
                 }}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-full apple-play-button text-white text-xs font-bold transition-all active:scale-95"
               >
@@ -220,21 +347,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
           {/* Peeking Next Card in Carousel */}
           <div 
-            onClick={() => onSelectTrackDirect(popularSongs[1])}
-            className="relative min-w-[70%] h-44 rounded-[28px] overflow-hidden apple-glass-card border border-white/10 p-5 shadow-xl flex flex-col justify-center cursor-pointer group flex-shrink-0 opacity-80"
+            onClick={() => handlePlayGenrePlaylist(favoritePlaylists[1].tracks)}
+            className="relative min-w-[70%] h-44 rounded-[28px] overflow-hidden apple-glass-card border border-white/10 p-5 shadow-xl flex flex-col justify-center cursor-pointer group flex-shrink-0 opacity-85"
           >
             <img
-              src="https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=600&q=80"
-              alt="Next Collection"
-              className="absolute inset-0 w-full h-full object-cover opacity-35 group-hover:scale-105 transition-transform duration-700 pointer-events-none"
+              src={popularSongs[7].artwork_url}
+              alt="Rock Anthems"
+              className="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:scale-105 transition-transform duration-700 pointer-events-none"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-black/95 to-transparent pointer-events-none" />
             <div className="relative z-10 space-y-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                Top Trending
+                Rock Collection
               </span>
               <h4 className="text-base font-extrabold text-white leading-tight">
-                Festival Live Hits
+                Queen &amp; Pink Floyd
               </h4>
             </div>
           </div>
@@ -286,7 +413,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
 
         <div className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1">
-          {popularSongs.map((track) => {
+          {filteredSongs.map((track) => {
             const isAdded = addedIds.has(track.provider_track_id);
             return (
               <div
@@ -347,7 +474,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           {favoritePlaylists.map((pl) => (
             <div
               key={pl.id}
-              onClick={() => onSelectTrackDirect(pl.track)}
+              onClick={() => handlePlayGenrePlaylist(pl.tracks)}
               className="p-3 rounded-2xl apple-glass-card flex items-center justify-between gap-3 cursor-pointer group hover:border-white/20"
             >
               <div className="flex items-center gap-3 min-w-0">

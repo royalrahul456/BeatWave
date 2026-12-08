@@ -260,18 +260,31 @@ export const NowPlaying: React.FC<NowPlayingProps> = ({
 
           {/* Outer Frosted Glass Ring */}
           <div className="w-64 h-64 sm:w-72 sm:h-72 rounded-full p-3 apple-glass circular-halo-ring flex items-center justify-center relative">
-            {/* Inner Circular Artwork */}
-            <div className="w-full h-full rounded-full overflow-hidden border-2 border-white/20 shadow-2xl relative">
+            {/* Spinning Vinyl Record Artwork */}
+            <div 
+              className="w-full h-full rounded-full overflow-hidden border-2 border-white/25 shadow-2xl relative animate-spin flex items-center justify-center"
+              style={{
+                animationDuration: '14s',
+                animationPlayState: isPlaying ? 'running' : 'paused'
+              }}
+            >
               <img
                 src={track.artwork_url || "https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&q=85"}
                 alt={track.title}
-                className={`w-full h-full object-cover transition-transform duration-700 ${
-                  isPlaying ? 'scale-105' : 'scale-100'
-                }`}
+                className="w-full h-full object-cover"
               />
-              {/* Glass reflection overlay */}
-              <div className="absolute inset-0 bg-gradient-to-tr from-black/40 via-transparent to-white/20 pointer-events-none" />
+              {/* Subtle vinyl groove ring */}
+              <div className="absolute inset-4 rounded-full border border-white/10 pointer-events-none" />
+              {/* Vinyl Center Spindle Hub */}
+              <div 
+                className="absolute w-12 h-12 rounded-full flex items-center justify-center shadow-xl border-2 border-white/30"
+                style={{ backgroundColor: theme.primary }}
+              >
+                <div className="w-4 h-4 rounded-full bg-[#090d16] border border-white/20" />
+              </div>
             </div>
+            {/* Static Glass reflection overlay */}
+            <div className="absolute inset-3 rounded-full bg-gradient-to-tr from-black/40 via-transparent to-white/20 pointer-events-none" />
           </div>
         </div>
       ) : (
@@ -461,24 +474,29 @@ export const NowPlaying: React.FC<NowPlayingProps> = ({
         </div>
       </div>
 
-      {/* Bottom Playback Controls Bar (Exact layout from uploaded picture) */}
-      <div className="w-full flex items-center justify-around px-2 py-3 mb-5">
-        {/* Shuffle Button */}
+      {/* Bottom Playback Controls Bar */}
+      <div className="w-full flex items-center justify-around px-2 py-3 mb-3">
+        {/* Shuffle Queue Button */}
         <button
-          onClick={() => isDJ && setIsShuffle(!isShuffle)}
+          onClick={() => {
+            if (!isDJ) return;
+            setIsShuffle(true);
+            onControlAction('shuffle');
+            setTimeout(() => setIsShuffle(false), 1200);
+          }}
           disabled={!isDJ}
           className={`p-2.5 rounded-full transition-all active:scale-95 ${
-            isShuffle ? 'text-white' : 'text-gray-400 hover:text-white disabled:opacity-40'
+            isShuffle ? 'text-white scale-110' : 'text-gray-400 hover:text-white disabled:opacity-40'
           }`}
           style={{ color: isShuffle ? theme.primary : undefined }}
-          title="Shuffle Queue"
+          title="Shuffle Upcoming Queue"
         >
           <Shuffle className="w-5 h-5" />
         </button>
 
-        {/* Previous Track */}
+        {/* Previous Track / Restart */}
         <button
-          onClick={() => handleJump(-15000)}
+          onClick={() => isDJ && onControlAction('previous')}
           disabled={!isDJ}
           className="p-2.5 rounded-full text-gray-300 hover:text-white transition-all active:scale-95 disabled:opacity-40"
           title="Previous Track"
@@ -510,21 +528,55 @@ export const NowPlaying: React.FC<NowPlayingProps> = ({
           <SkipForward className="w-6 h-6 fill-current" />
         </button>
 
-        {/* Loop / Repeat Mode */}
+        {/* Loop / Repeat Mode (off -> track -> queue) */}
         <button
-          onClick={() => isDJ && onControlAction('loop', { mode: playback?.loop_mode === 'track' ? 'off' : 'track' })}
+          onClick={() => {
+            if (!isDJ) return;
+            const nextMode = playback?.loop_mode === 'off' ? 'track' : playback?.loop_mode === 'track' ? 'queue' : 'off';
+            onControlAction('loop', { mode: nextMode });
+          }}
           disabled={!isDJ}
-          className={`p-2.5 rounded-full transition-all active:scale-95 ${
-            playback?.loop_mode === 'track'
+          className={`relative p-2.5 rounded-full transition-all active:scale-95 ${
+            playback?.loop_mode && playback.loop_mode !== 'off'
               ? 'text-white'
               : 'text-gray-400 hover:text-white disabled:opacity-40'
           }`}
-          style={{ color: playback?.loop_mode === 'track' ? theme.primary : undefined }}
-          title="Repeat Track"
+          style={{ color: playback?.loop_mode && playback.loop_mode !== 'off' ? theme.primary : undefined }}
+          title={`Repeat: ${playback?.loop_mode || 'off'}`}
         >
           <Repeat className="w-5 h-5" />
+          {playback?.loop_mode === 'track' && (
+            <span className="absolute top-1 right-1 text-[8px] font-black leading-none">1</span>
+          )}
         </button>
       </div>
+
+      {/* Up Next Preview Strip (inspired by NextPrev) */}
+      {upcomingQueue.length > 0 && (
+        <div 
+          onClick={() => isDJ && onControlAction('skip')}
+          className={`w-full px-3.5 py-2.5 mb-2 rounded-2xl apple-glass-card flex items-center justify-between gap-3 border border-white/10 ${isDJ ? 'cursor-pointer hover:border-white/25' : ''}`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src={upcomingQueue[0].track?.artwork_url || "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100"}
+              alt={upcomingQueue[0].track?.title}
+              className="w-9 h-9 rounded-full object-cover border border-white/15 flex-shrink-0"
+            />
+            <div className="min-w-0">
+              <span className="text-[9px] uppercase tracking-wider font-bold block" style={{ color: theme.primary }}>
+                Up Next
+              </span>
+              <p className="text-xs font-semibold text-white truncate">
+                {upcomingQueue[0].track?.title} • <span className="text-gray-400 font-normal">{upcomingQueue[0].track?.artist}</span>
+              </p>
+            </div>
+          </div>
+          {isDJ && (
+            <SkipForward className="w-4 h-4 text-gray-300 flex-shrink-0" />
+          )}
+        </div>
+      )}
 
       {/* --- ACTIVE ROOM PARTICIPANTS --- */}
       <div className="w-full mt-3 p-3.5 rounded-2xl apple-glass-card space-y-2">

@@ -1,3 +1,4 @@
+import random
 import uuid
 from datetime import datetime, timezone
 from typing import Optional, Tuple
@@ -241,6 +242,95 @@ class PlaybackService:
 
         await db.flush()
         return True, "Playback stopped", playback
+
+    @staticmethod
+    async def shuffle_queue(db: AsyncSession, room_id: uuid.UUID) -> Tuple[bool, str, Optional[PlaybackState]]:
+        """Shuffles all upcoming queued items in the room."""
+        playback = await PlaybackService.get_state(db, room_id)
+        if not playback:
+            return False, "Room playback state not found", None
+
+        res = await db.execute(
+            select(QueueItem)
+            .where(and_(QueueItem.room_id == room_id, QueueItem.status == "queued"))
+            .order_by(QueueItem.position.asc())
+        )
+        queued_items = list(res.scalars().all())
+        if len(queued_items) > 1:
+            positions = [item.position for item in queued_items]
+            random.shuffle(positions)
+            for item, new_pos in zip(queued_items, positions):
+                item.position = new_pos
+            playback.version += 1
+            await db.flush()
+            return True, f"Shuffled {len(queued_items)} queued tracks", playback
+
+        return True, "Not enough queued tracks to shuffle", playback
+
+    @staticmethod
+    async def previous(db: AsyncSession, room_id: uuid.UUID) -> Tuple[bool, str, Optional[PlaybackState]]:
+        """Replays the previous played track, or restarts the current track from 0s."""
+        playback = await PlaybackService.get_state(db, room_id)
+        if not playback:
+            return False, "Room playback state not found", None
+
+        # If current track has played > 4 seconds, restart it first
+        if playback.current_queue_item:
+            track = playback.current_queue_item.track
+            dur = track.duration_ms if track else 0
+            pos = PlaybackService.calculate_current_position(playback, dur)
+            if pos > 4000:
+                playback.position_ms = 0
+                if playback.status == "playing":
+                    playback.started_at = utc_now()
+                playback.version += 1
+                await db.flush()
+                return True, "Restarted current track", playback
+
+        # Look for most recently played track
+        prev_res = await db.execute(
+            select(QueueItem)
+            .where(and_(QueueItem.room_id == room_id, QueueItem.status == "played"))
+            .order_by(QueueItem.created_at.desc())
+            .limit(1)
+        )
+        prev_item = prev_res.scalar_one_or_none()
+        if not prev_item:
+            if playback.current_queue_item:
+                playback.position_ms = 0
+                if playback.status == "playing":
+                    playback.started_at = utc_now()
+                playback.version += 1
+                await db.flush()
+                return True, "Restarted current track", playback
+            return False, "No previous track available", None
+
+        # Push current item back to the front of queued items
+        if playback.current_queue_item:
+            queued_res = await db.execute(
+                select(QueueItem).where(and_(QueueItem.room_id == room_id, QueueItem.status == "queued"))
+            )
+            for q in queued_res.scalars().all():
+                q.position += 1
+            playback.current_queue_item.status = "queued"
+            playback.current_queue_item.position = 1
+
+        prev_item.status = "current"
+        prev_item.position = 0
+        playback.current_queue_item_id = prev_item.id
+        playback.status = "playing"
+        playback.position_ms = 0
+        playback.started_at = utc_now()
+        playback.paused_at = None
+        playback.version += 1
+
+        room = await db.get(MusicRoom, room_id)
+        if room:
+            room.status = "playing"
+            room.current_track_id = prev_item.track_id
+
+        await db.flush()
+        return True, "Playing previous track", await PlaybackService.get_state(db, room_id)
 
 
 playback_service = PlaybackService()
