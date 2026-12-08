@@ -5,10 +5,22 @@ import { PlaybackState } from '../types';
 interface AudioPlayerProps {
   playbackState?: PlaybackState;
   onTrackEnded?: () => void;
+  eqEnabled?: boolean;
+  eqGains?: number[];
 }
 
-export const AudioPlayer: React.FC<AudioPlayerProps> = ({ playbackState, onTrackEnded }) => {
+const EQ_FREQS = [60, 230, 910, 3600, 14000];
+
+export const AudioPlayer: React.FC<AudioPlayerProps> = ({
+  playbackState,
+  onTrackEnded,
+  eqEnabled = false,
+  eqGains = [0, 0, 0, 0, 0],
+}) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const filtersRef = useRef<BiquadFilterNode[]>([]);
+  const sourceAttachedRef = useRef(false);
   const [isAutoplayBlocked, setIsAutoplayBlocked] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isPlayingLocally, setIsPlayingLocally] = useState(false);
@@ -16,6 +28,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ playbackState, onTrack
   const currentTrack = playbackState?.current_queue_item?.track;
   const currentTrackId = currentTrack?.id;
   const audioSrc = currentTrack?.audio_url;
+  const isLiveStream = (currentTrack?.duration_ms || 0) === 0;
 
   const lastSyncRef = useRef<{ baseMs: number; receivedAt: number }>({
     baseMs: 0,
@@ -42,22 +55,75 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ playbackState, onTrack
     return durationSec > 0 ? Math.min(currentSec, durationSec) : Math.max(0, currentSec);
   };
 
+  // Initialize Web Audio 5-Band Equalizer when enabled on CORS-compatible audio
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !eqEnabled || isLiveStream) {
+      filtersRef.current.forEach((f) => {
+        f.gain.value = 0;
+      });
+      return;
+    }
+
+    try {
+      if (!sourceAttachedRef.current) {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const src = ctx.createMediaElementSource(audio);
+        const filters = EQ_FREQS.map((freq, i) => {
+          const filter = ctx.createBiquadFilter();
+          filter.type = i === 0 ? 'lowshelf' : i === EQ_FREQS.length - 1 ? 'highshelf' : 'peaking';
+          filter.frequency.value = freq;
+          filter.Q.value = 1.0;
+          filter.gain.value = eqGains[i] ?? 0;
+          return filter;
+        });
+        src.connect(filters[0]);
+        for (let i = 0; i < filters.length - 1; i++) {
+          filters[i].connect(filters[i + 1]);
+        }
+        filters[filters.length - 1].connect(ctx.destination);
+        audioCtxRef.current = ctx;
+        filtersRef.current = filters;
+        sourceAttachedRef.current = true;
+      }
+
+      if (audioCtxRef.current?.state === 'suspended') {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+
+      filtersRef.current.forEach((f, i) => {
+        f.gain.value = eqEnabled ? (eqGains[i] ?? 0) : 0;
+      });
+    } catch (_) {
+      // Fallback gracefully if WebAudio cannot attach
+    }
+  }, [eqEnabled, eqGains, isLiveStream, isPlayingLocally]);
+
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !audioSrc) return;
 
     // Detect track change and load new audio file immediately
     if (audio.src !== audioSrc) {
+      if (!isLiveStream && audioSrc.includes('raw.githubusercontent.com')) {
+        audio.crossOrigin = 'anonymous';
+      } else {
+        audio.removeAttribute('crossOrigin');
+      }
       audio.src = audioSrc;
       audio.load();
       audio.currentTime = 0;
     }
 
     if (playbackState?.status === 'playing') {
-      const expectedSec = getExpectedPositionSeconds();
-      // Seek only when drift exceeds 3 seconds to avoid micro-stutters or jumps
-      if (Math.abs(audio.currentTime - expectedSec) > 3.0) {
-        audio.currentTime = expectedSec;
+      if (!isLiveStream) {
+        const expectedSec = getExpectedPositionSeconds();
+        // Seek only when drift exceeds 3 seconds to avoid micro-stutters or jumps
+        if (Math.abs(audio.currentTime - expectedSec) > 3.0) {
+          audio.currentTime = expectedSec;
+        }
       }
 
       const playPromise = audio.play();

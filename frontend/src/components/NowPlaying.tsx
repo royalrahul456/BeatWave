@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   ChevronLeft, Heart, Play, Pause, SkipForward, SkipBack, 
   Shuffle, Repeat, RotateCcw, RotateCw, Volume2, VolumeX, ShieldCheck,
-  ListMusic, Trash2, Plus, Disc3, Mic2, Sparkles, ListPlus
+  ListMusic, Trash2, Plus, Disc3, Mic2, Sparkles, ListPlus, Sliders
 } from 'lucide-react';
 import { Room, QueueItem, ThemeConfig, LyricsData, Track } from '../types';
 
@@ -15,6 +15,7 @@ interface NowPlayingProps {
   onOpenSearch: () => void;
   onBack: () => void;
   onOpenPlaylist?: (track: Track) => void;
+  onOpenEqualizer?: () => void;
 }
 
 export const NowPlaying: React.FC<NowPlayingProps> = ({ 
@@ -25,7 +26,8 @@ export const NowPlaying: React.FC<NowPlayingProps> = ({
   onRemoveQueueItem,
   onOpenSearch,
   onBack,
-  onOpenPlaylist
+  onOpenPlaylist,
+  onOpenEqualizer
 }) => {
   const playback = room?.playback_state;
   const currentItem = playback?.current_queue_item;
@@ -90,8 +92,15 @@ export const NowPlaying: React.FC<NowPlayingProps> = ({
 
     const basePositionMs = playback.position_ms || 0;
     const rate = playback.playback_rate || 1.0;
-    const duration = track?.duration_ms || 240000;
+    const rawDuration = track?.duration_ms ?? 240000;
+    const isLiveRadio = rawDuration === 0;
+    const duration = isLiveRadio ? 0 : rawDuration;
     const receivedAt = performance.now();
+
+    if (isLiveRadio) {
+      setDisplayPositionMs(0);
+      return;
+    }
 
     setDisplayPositionMs(Math.max(0, Math.min(basePositionMs, duration)));
 
@@ -114,8 +123,9 @@ export const NowPlaying: React.FC<NowPlayingProps> = ({
     }
   }, [playback?.status, playback?.position_ms, playback?.version, track?.duration_ms]);
 
-  const durationMs = track?.duration_ms || 222000;
-  const progressRatio = Math.max(0, Math.min(1, displayPositionMs / durationMs));
+  const isLiveRadio = track?.duration_ms === 0;
+  const durationMs = isLiveRadio ? 1 : (track?.duration_ms || 222000);
+  const progressRatio = isLiveRadio ? 1 : Math.max(0, Math.min(1, displayPositionMs / durationMs));
   const progressPercent = progressRatio * 100;
 
   const formatTime = (ms: number) => {
@@ -386,6 +396,17 @@ export const NowPlaying: React.FC<NowPlayingProps> = ({
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
+          {/* Equalizer Button (from Musify) */}
+          {onOpenEqualizer && (
+            <button
+              onClick={onOpenEqualizer}
+              className="w-11 h-11 rounded-full apple-glass-card flex items-center justify-center transition-all active:scale-125 text-gray-300 hover:text-cyan-400"
+              title="Sound Equalizer"
+            >
+              <Sliders className="w-5 h-5" />
+            </button>
+          )}
+
           {/* Add to Playlist button */}
           {onOpenPlaylist && track && (
             <button
@@ -469,8 +490,8 @@ export const NowPlaying: React.FC<NowPlayingProps> = ({
 
         {/* Timestamps */}
         <div className="flex justify-between items-center text-xs font-mono text-gray-400 px-1 mt-0.5">
-          <span>{formatTime(displayPositionMs)}</span>
-          <span>{formatTime(durationMs)}</span>
+          <span>{isLiveRadio ? 'LIVE' : formatTime(displayPositionMs)}</span>
+          <span>{isLiveRadio ? '24/7 STREAM' : formatTime(durationMs)}</span>
         </div>
       </div>
 

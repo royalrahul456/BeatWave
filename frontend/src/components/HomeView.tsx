@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, Bell, Play, Plus, Check, Palette, Sparkles, MoreVertical } from 'lucide-react';
+import { Search, Bell, Play, Plus, Check, Palette, Sparkles, MoreVertical, Radio } from 'lucide-react';
 import { User, Room, Track, ThemeConfig } from '../types';
 
 interface HomeViewProps {
@@ -222,6 +222,75 @@ export const HomeView: React.FC<HomeViewProps> = ({
       subtitle: "Bach • Vivaldi • Deep Study & Chill",
       artwork: `${REPO_BASE}/artworks/violinsonata.jpg`,
       tracks: popularSongs.slice(11, 13)
+    }
+  ];
+
+  const radioStations: Track[] = [
+    {
+      id: "r_lofi_radio",
+      provider: "radio",
+      provider_track_id: "r_lofi_radio",
+      title: "Lofi Radio",
+      artist: "Lofi Chill Beats",
+      album: "Radio",
+      duration_ms: 0,
+      artwork_url: "https://upload.wikimedia.org/wikipedia/en/f/f5/Lofi_Girl_logo_2024.jpg",
+      availability_status: "available"
+    },
+    {
+      id: "r_cap_london",
+      provider: "radio",
+      provider_track_id: "r_cap_london",
+      title: "Capital London",
+      artist: "Pop • Global Hits",
+      album: "Radio",
+      duration_ms: 0,
+      artwork_url: "https://www.radio.net/300/capitalfmuk.png?version=5949ecef911a9e5232d0dba9643c8ba5b7da9363",
+      availability_status: "available"
+    },
+    {
+      id: "r_phonk_radio",
+      provider: "radio",
+      provider_track_id: "r_phonk_radio",
+      title: "Phonk Radio",
+      artist: "Phonk & Drift",
+      album: "Radio",
+      duration_ms: 0,
+      artwork_url: "https://i.scdn.co/image/ab676161000051740e5f02df5be105222ceda8c0",
+      availability_status: "available"
+    },
+    {
+      id: "r_radio1rock",
+      provider: "radio",
+      provider_track_id: "r_radio1rock",
+      title: "Radio 1 Rock",
+      artist: "Rock Classics",
+      album: "Radio",
+      duration_ms: 0,
+      artwork_url: "https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?w=400&q=80",
+      availability_status: "available"
+    },
+    {
+      id: "r_technobase",
+      provider: "radio",
+      provider_track_id: "r_technobase",
+      title: "Technobase.FM",
+      artist: "Techno & HandsUp",
+      album: "Radio",
+      duration_ms: 0,
+      artwork_url: "https://kuasark.com/files/stations-logos/technobasefm.png",
+      availability_status: "available"
+    },
+    {
+      id: "r_global_rnb",
+      provider: "radio",
+      provider_track_id: "r_global_rnb",
+      title: "Global RnB",
+      artist: "R&B & Soul",
+      album: "Radio",
+      duration_ms: 0,
+      artwork_url: "https://cdn-profiles.tunein.com/s199317/images/logog.jpg?t=1",
+      availability_status: "available"
     }
   ];
 
@@ -460,6 +529,43 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
             );
           })}
+        </div>
+      </div>
+
+      {/* Live Radio Stations Shelf (from Musify) */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between px-0.5">
+          <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
+            <Radio className="w-4 h-4 animate-pulse" style={{ color: theme.primary }} />
+            <span>Live Radio Stations</span>
+          </h3>
+          <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-bold border border-rose-400/30">
+            24/7 LIVE
+          </span>
+        </div>
+
+        <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+          {radioStations.map((station) => (
+            <div
+              key={station.provider_track_id}
+              onClick={() => onSelectTrackDirect(station)}
+              className="w-28 flex-shrink-0 space-y-1.5 cursor-pointer group"
+            >
+              <div className="relative w-28 h-28 rounded-2xl overflow-hidden border border-white/15 shadow-lg apple-glass-card">
+                <img
+                  src={station.artwork_url}
+                  alt={station.title}
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-rose-500 text-white text-[8px] font-black tracking-wider">
+                  LIVE
+                </span>
+              </div>
+              <h4 className="text-xs font-bold text-white truncate">{station.title}</h4>
+              <p className="text-[10px] text-gray-400 truncate">{station.artist}</p>
+            </div>
+          ))}
         </div>
       </div>
 

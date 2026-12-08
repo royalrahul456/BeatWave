@@ -192,6 +192,100 @@ class MusicProviderService:
         {"id": 4, "title": "Baroque", "items": ["rn_12", "rn_13"]},
     ]
 
+    RADIO_STATIONS = [
+        {
+            "id": uuid.UUID("22222222-2222-2222-2222-222222222201"),
+            "provider": "radio",
+            "provider_track_id": "r_cap_london",
+            "title": "Capital London (Live Radio)",
+            "artist": "Pop • Global Hits",
+            "album": "Radio",
+            "duration_ms": 0,
+            "artwork_url": "https://www.radio.net/300/capitalfmuk.png?version=5949ecef911a9e5232d0dba9643c8ba5b7da9363",
+            "audio_url": "https://media-ssl.musicradio.com/CapitalMP3",
+            "source_attribution": "Live Radio Stream",
+            "availability_status": "available",
+        },
+        {
+            "id": uuid.UUID("22222222-2222-2222-2222-222222222202"),
+            "provider": "radio",
+            "provider_track_id": "r_bigfm",
+            "title": "bigFM (Live Radio)",
+            "artist": "Pop & Urban",
+            "album": "Radio",
+            "duration_ms": 0,
+            "artwork_url": "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=400&q=80",
+            "audio_url": "https://stream.bigfm.de/deutschland/mp3-128/",
+            "source_attribution": "Live Radio Stream",
+            "availability_status": "available",
+        },
+        {
+            "id": uuid.UUID("22222222-2222-2222-2222-222222222203"),
+            "provider": "radio",
+            "provider_track_id": "r_radio1rock",
+            "title": "Radio 1 Rock (Live Radio)",
+            "artist": "Rock Classics",
+            "album": "Radio",
+            "duration_ms": 0,
+            "artwork_url": "https://images.unsplash.com/photo-1498038432885-c6f3f1b912ee?w=400&q=80",
+            "audio_url": "https://live.radio.si/Radio1Rock",
+            "source_attribution": "Live Radio Stream",
+            "availability_status": "available",
+        },
+        {
+            "id": uuid.UUID("22222222-2222-2222-2222-222222222204"),
+            "provider": "radio",
+            "provider_track_id": "r_global_rnb",
+            "title": "Global RnB (Live Radio)",
+            "artist": "R&B & Soul",
+            "album": "Radio",
+            "duration_ms": 0,
+            "artwork_url": "https://cdn-profiles.tunein.com/s199317/images/logog.jpg?t=1",
+            "audio_url": "https://s5.radio.co/sf02cf450a/listen",
+            "source_attribution": "Live Radio Stream",
+            "availability_status": "available",
+        },
+        {
+            "id": uuid.UUID("22222222-2222-2222-2222-222222222205"),
+            "provider": "radio",
+            "provider_track_id": "r_phonk_radio",
+            "title": "Phonk Radio (Live Radio)",
+            "artist": "Phonk & Drift",
+            "album": "Radio",
+            "duration_ms": 0,
+            "artwork_url": "https://i.scdn.co/image/ab676161000051740e5f02df5be105222ceda8c0",
+            "audio_url": "https://stream.laut.fm/phonk",
+            "source_attribution": "Live Radio Stream",
+            "availability_status": "available",
+        },
+        {
+            "id": uuid.UUID("22222222-2222-2222-2222-222222222206"),
+            "provider": "radio",
+            "provider_track_id": "r_lofi_radio",
+            "title": "Lofi Radio (Live Radio)",
+            "artist": "Lofi Chill Beats",
+            "album": "Radio",
+            "duration_ms": 0,
+            "artwork_url": "https://upload.wikimedia.org/wikipedia/en/f/f5/Lofi_Girl_logo_2024.jpg",
+            "audio_url": "https://play.streamafrica.net/lofiradio",
+            "source_attribution": "Live Radio Stream",
+            "availability_status": "available",
+        },
+        {
+            "id": uuid.UUID("22222222-2222-2222-2222-222222222207"),
+            "provider": "radio",
+            "provider_track_id": "r_technobase",
+            "title": "Technobase.FM (Live Radio)",
+            "artist": "Techno & HandsUp",
+            "album": "Radio",
+            "duration_ms": 0,
+            "artwork_url": "https://kuasark.com/files/stations-logos/technobasefm.png",
+            "audio_url": "https://mp3.stream.tb-group.fm/tb.mp3",
+            "source_attribution": "Live Radio Stream",
+            "availability_status": "available",
+        },
+    ]
+
     # Featured trending tracks shown before user searches (uses curated repo tracks)
     FEATURED_TRENDING = REPO_CATALOGUE[:6]
 
@@ -199,6 +293,7 @@ class MusicProviderService:
         return {
             "tracks": [TrackResponse(**t) for t in self.REPO_CATALOGUE],
             "playlists": self.REPO_PLAYLISTS,
+            "radio_stations": [TrackResponse(**r) for r in self.RADIO_STATIONS],
         }
 
     async def search(self, query: str) -> List[TrackResponse]:
@@ -207,10 +302,11 @@ class MusicProviderService:
 
         q_lower = query.strip().lower()
 
-        # 1. Check curated repo catalogue first (by title, artist, or genre/album)
+        # 1. Check curated repo catalogue & live radio stations first
+        combined = self.REPO_CATALOGUE + self.RADIO_STATIONS
         repo_matches = [
             TrackResponse(**t)
-            for t in self.REPO_CATALOGUE
+            for t in combined
             if q_lower in t["title"].lower()
             or q_lower in t["artist"].lower()
             or q_lower in (t.get("album") or "").lower()
@@ -243,8 +339,8 @@ class MusicProviderService:
         return tracks
 
     async def get_track(self, provider: str, provider_track_id: str) -> Optional[TrackResponse]:
-        # Check curated repo catalogue first
-        for t in self.REPO_CATALOGUE:
+        # Check curated repo catalogue and radio stations first
+        for t in self.REPO_CATALOGUE + self.RADIO_STATIONS:
             if t["provider_track_id"] == provider_track_id:
                 return TrackResponse(**t)
 

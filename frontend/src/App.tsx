@@ -9,6 +9,7 @@ import { ProfileView } from './components/ProfileView';
 import { AudioPlayer } from './components/AudioPlayer';
 import { MiniPlayer } from './components/MiniPlayer';
 import { PlaylistModal } from './components/PlaylistModal';
+import { EqualizerModal, EQ_PRESETS, EqPresetId } from './components/EqualizerModal';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'home' | 'now_playing' | 'search' | 'profile'>('home');
@@ -49,6 +50,12 @@ export const App: React.FC = () => {
   });
   const [isPlaylistModalOpen, setIsPlaylistModalOpen] = useState(false);
   const [trackToAddToPlaylist, setTrackToAddToPlaylist] = useState<Track | null>(null);
+
+  // 5-Band Equalizer State (from Musify)
+  const [isEqualizerOpen, setIsEqualizerOpen] = useState(false);
+  const [eqEnabled, setEqEnabled] = useState(false);
+  const [eqPreset, setEqPreset] = useState<EqPresetId | 'custom'>('balanced');
+  const [eqGains, setEqGains] = useState<number[]>(EQ_PRESETS.balanced.gains);
 
   useEffect(() => {
     localStorage.setItem('beatwave_user_playlists', JSON.stringify(playlists));
@@ -499,6 +506,7 @@ export const App: React.FC = () => {
               setTrackToAddToPlaylist(track);
               setIsPlaylistModalOpen(true);
             }}
+            onOpenEqualizer={() => setIsEqualizerOpen(true)}
           />
         )}
         {activeTab === 'search' && (
@@ -536,6 +544,8 @@ export const App: React.FC = () => {
         <AudioPlayer 
           playbackState={room?.playback_state} 
           onTrackEnded={() => handleControlAction('skip')}
+          eqEnabled={eqEnabled}
+          eqGains={eqGains}
         />
       </div>
 
@@ -704,6 +714,27 @@ export const App: React.FC = () => {
         onPlayPlaylist={handlePlayPlaylist}
         trackToAdd={trackToAddToPlaylist}
         theme={activeThemeConfig}
+      />
+
+      {/* 5-Band Sound Equalizer Modal */}
+      <EqualizerModal
+        isOpen={isEqualizerOpen}
+        onClose={() => setIsEqualizerOpen(false)}
+        theme={activeThemeConfig}
+        enabled={eqEnabled}
+        onToggleEnabled={setEqEnabled}
+        activePreset={eqPreset}
+        gains={eqGains}
+        onSelectPreset={(preset) => {
+          setEqEnabled(true);
+          setEqPreset(preset);
+          setEqGains([...EQ_PRESETS[preset].gains]);
+        }}
+        onChangeBand={(idx, val) => {
+          setEqEnabled(true);
+          setEqPreset('custom');
+          setEqGains((prev) => prev.map((g, i) => (i === idx ? val : g)));
+        }}
       />
     </div>
   );
