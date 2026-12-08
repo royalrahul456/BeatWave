@@ -549,33 +549,33 @@ export const App: React.FC = () => {
         />
       </div>
 
-      {/* Floating Liquid Glass Navigation Bar (Matching exact uploaded reference picture) */}
+      {/* Floating Frosted Pastel-Glass Navigation Slide Bar */}
       <div className="fixed bottom-4 left-4 right-4 z-40 flex items-center gap-2.5 max-w-md mx-auto pointer-events-auto">
         {/* Main Frosted Glass Pill Dock */}
-        <nav className="relative flex-1 h-[68px] rounded-[34px] apple-glass-dock flex items-center p-1 shadow-[0_24px_50px_-8px_rgba(0,0,0,0.85)]">
-          {/* Fluid Sliding Glass Lens Container */}
+        <nav className="relative flex-1 h-[68px] rounded-[36px] apple-glass-dock flex items-center p-1.5">
+          {/* Fluid Sliding Frosted Pastel Lens */}
           <div 
-            className="absolute inset-y-[-6px] left-1 pointer-events-none transition-transform will-change-transform z-0"
+            className="absolute inset-y-1.5 left-1.5 pointer-events-none transition-transform will-change-transform z-0"
             style={{
-              width: 'calc((100% - 8px) / 4)',
+              width: 'calc((100% - 12px) / 4)',
               transform: `translateX(calc(${tabIndex} * 100%))`,
-              transitionDuration: '440ms',
-              transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
+              transitionDuration: '420ms',
+              transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
             <div className="w-full h-full px-0.5">
-              <div className="w-full h-full rounded-[30px] apple-glass-lens relative flex flex-col items-center justify-between py-1 overflow-hidden">
-                {/* Top specular refraction notch / meniscus (from reference image) */}
-                <div className="w-8 h-[3.5px] rounded-full bg-black/85 shadow-[0_1px_1px_rgba(255,255,255,0.25)] border-b border-white/20 z-10" />
+              <div className="w-full h-full rounded-[28px] apple-glass-lens relative flex flex-col items-center justify-between py-1 overflow-hidden">
+                {/* Soft luminous top rim highlight */}
+                <div className="w-9 h-[2.5px] rounded-full bg-pink-100/55 blur-[0.3px] z-10" />
                 
-                {/* Dynamic radial theme aura */}
+                {/* Soft pastel pink + theme radial glow */}
                 <div 
-                  className="absolute inset-0 rounded-[30px] opacity-40 blur-sm pointer-events-none"
-                  style={{ background: `radial-gradient(circle at 50% 50%, ${activeThemeConfig.primary} 0%, transparent 70%)` }}
+                  className="absolute inset-0 rounded-[28px] opacity-45 blur-md pointer-events-none"
+                  style={{ background: `radial-gradient(circle at 50% 45%, rgba(249, 168, 212, 0.48) 0%, ${activeThemeConfig.primary}30 55%, transparent 80%)` }}
                 />
 
-                {/* Bottom specular refraction notch / meniscus (from reference image) */}
-                <div className="w-8 h-[3.5px] rounded-full bg-black/85 shadow-[0_1px_1px_rgba(255,255,255,0.25)] border-t border-white/20 z-10" />
+                {/* Soft bottom rim highlight */}
+                <div className="w-7 h-[2px] rounded-full bg-white/25 z-10" />
               </div>
             </div>
           </div>
@@ -672,7 +672,7 @@ export const App: React.FC = () => {
           </button>
         </nav>
 
-        {/* Detached Circular Glass Action Button (matches reference picture) */}
+        {/* Detached Circular Frosted Glass Action Button */}
         <button
           onClick={() => {
             try {
@@ -681,20 +681,14 @@ export const App: React.FC = () => {
             setTrackToAddToPlaylist(room?.playback_state?.current_queue_item?.track || null);
             setIsPlaylistModalOpen(true);
           }}
-          className="w-[64px] h-[64px] rounded-[26px] apple-glass-circle-btn flex items-center justify-center transition-all duration-200 shadow-2xl active:scale-92 group relative flex-shrink-0"
+          className="w-[64px] h-[64px] rounded-full apple-glass-circle-btn flex items-center justify-center transition-all duration-200 active:scale-92 group relative flex-shrink-0"
           title="Playlists & Quick Add"
-          style={{ borderColor: `${activeThemeConfig.primary}45` }}
         >
           <div className="relative">
             <ListPlus 
-              className="w-6 h-6 transition-transform duration-200 group-hover:scale-110 group-active:scale-90" 
-              style={{ color: activeThemeConfig.primary }}
+              className="w-6 h-6 text-pink-200 transition-transform duration-200 group-hover:scale-110 group-active:scale-90" 
             />
-            {/* Subtle glow underneath icon */}
-            <div 
-              className="absolute inset-0 blur-sm opacity-50 pointer-events-none"
-              style={{ backgroundColor: activeThemeConfig.primary }}
-            />
+            <div className="absolute inset-0 blur-md opacity-35 bg-pink-300 pointer-events-none" />
           </div>
         </button>
       </div>
