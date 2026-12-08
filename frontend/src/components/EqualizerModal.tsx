@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, Sliders, RotateCcw, Sparkles } from 'lucide-react';
 import { ThemeConfig } from '../types';
+import { GlassToggle } from './GlassToggle';
 
 export type EqPresetId = 'balanced' | 'bassBoost' | 'trebleBoost' | 'vocal' | 'rock' | 'pop' | 'electronic';
 
@@ -59,16 +60,12 @@ export const EqualizerModal: React.FC<EqualizerModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => onToggleEnabled(!enabled)}
-              className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${
-                enabled ? 'text-black' : 'bg-white/10 text-gray-400'
-              }`}
-              style={enabled ? { backgroundColor: theme.primary } : {}}
-            >
-              {enabled ? 'ON' : 'OFF'}
-            </button>
+          <div className="flex items-center gap-2.5">
+            <GlassToggle
+              checked={enabled}
+              onChange={onToggleEnabled}
+              ariaLabel="Enable Sound Equalizer"
+            />
             <button
               onClick={onClose}
               className="w-8 h-8 rounded-full apple-glass-pill flex items-center justify-center text-gray-400 hover:text-white"

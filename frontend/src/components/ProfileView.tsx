@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { User, Room, ThemeId, ThemeConfig, Playlist } from '../types';
 import { THEMES } from '../theme';
+import { GlassToggle } from './GlassToggle';
 import { 
   Star, 
   Copy, 
@@ -276,18 +277,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         {/* Toggle */}
         <div className="flex items-center justify-between pt-1 text-xs">
           <span className="text-gray-300">Ultra-Low Latency Mode</span>
-          <button
-            onClick={() => setLowLatency(!lowLatency)}
-            className={`w-9 h-5 rounded-full transition-colors relative ${
-              lowLatency ? 'bg-cyan-500' : 'bg-gray-700'
-            }`}
-          >
-            <div 
-              className={`w-4 h-4 rounded-full bg-white absolute top-0.5 transition-transform ${
-                lowLatency ? 'left-4' : 'left-0.5'
-              }`}
-            />
-          </button>
+          <GlassToggle
+            checked={lowLatency}
+            onChange={setLowLatency}
+            ariaLabel="Ultra-Low Latency Mode"
+          />
         </div>
       </div>
 
