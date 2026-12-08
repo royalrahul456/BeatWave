@@ -599,11 +599,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </div>
               </div>
 
-              {/* Play Button & More Options */}
-              <div className="flex items-center gap-2 flex-shrink-0">
+              {/* Play Button & More Options (clean vibrant symbol, no glass-on-glass) */}
+              <div className="flex items-center gap-1.5 flex-shrink-0">
                 <button
-                  className="w-9 h-9 rounded-full apple-glass-pill flex items-center justify-center text-white hover:scale-105 transition-all shadow-md"
-                  style={{ color: theme.primary }}
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-black hover:scale-105 transition-all shadow-md"
+                  style={{ backgroundColor: theme.primary, boxShadow: `0 0 12px ${theme.glow}` }}
                   title="Play Playlist"
                 >
                   <Play className="w-4 h-4 fill-current translate-x-0.5" />

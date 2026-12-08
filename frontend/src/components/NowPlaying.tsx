@@ -198,7 +198,19 @@ export const NowPlaying: React.FC<NowPlayingProps> = ({
   const waveSvgPath = "M 0,20 C 30,10 50,30 80,20 C 110,10 130,30 160,20 C 190,10 210,30 240,20 C 270,10 290,25 300,20";
 
   return (
-    <div className="flex flex-col items-center w-full max-w-md mx-auto px-5 pt-1 pb-32">
+    <div className="relative flex flex-col items-center w-full max-w-md mx-auto px-5 pt-1 pb-32 overflow-x-hidden">
+      {/* Album-Tinted Ambient Backdrop (colors bleed through floating Liquid Glass controls) */}
+      {track.artwork_url && (
+        <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+          <img
+            src={track.artwork_url}
+            alt=""
+            className="w-full h-full object-cover opacity-20 blur-[90px] scale-125 transition-all duration-1000"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#090d16]/70 via-[#090d16]/50 to-[#090d16]/95" />
+        </div>
+      )}
+
       {/* Top Header Bar matching picture: Left Arrow, "Now Playing", Lyrics & Volume Icons */}
       <div className="w-full flex items-center justify-between py-3 mb-2">
         <button
@@ -495,8 +507,8 @@ export const NowPlaying: React.FC<NowPlayingProps> = ({
         </div>
       </div>
 
-      {/* Bottom Playback Controls Bar */}
-      <div className="w-full flex items-center justify-around px-2 py-3 mb-3">
+      {/* Floating Liquid Glass Playback Controls Bar (No glass-on-glass: glass capsule + clean symbols) */}
+      <div className="w-full apple-glass-dock rounded-[32px] border border-white/15 flex items-center justify-around px-3 py-2 mb-3 shadow-2xl relative z-10">
         {/* Shuffle Queue Button */}
         <button
           onClick={() => {
