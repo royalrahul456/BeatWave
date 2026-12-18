@@ -31,6 +31,24 @@ from app.models.entities import utc_now
 logger = logging.getLogger("BeatWave")
 
 
+async def keep_alive_pinger():
+    """Periodically pings the public Render URL to reduce free-tier idle spin-downs."""
+    external_url = os.getenv("RENDER_EXTERNAL_URL") or os.getenv("MINI_APP_URL")
+    if not external_url or "localhost" in external_url or "127.0.0.1" in external_url:
+        return
+    if not external_url.startswith(("http://", "https://")):
+        external_url = f"https://{external_url}"
+    health_url = f"{external_url.rstrip('/')}/api/v1/health"
+    import httpx
+    while True:
+        await asyncio.sleep(540)  # Every 9 minutes (Render sleeps after 15 min idle)
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                await client.get(health_url)
+        except Exception:
+            pass
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Initialize database tables on startup
@@ -39,6 +57,7 @@ async def lifespan(app: FastAPI):
 
     # Launch Telegram bot background task if token is set
     bot_task = None
+    keep_alive_task = None
     if settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_BOT_TOKEN != "demo_bot_token":
         try:
             # Add project root to sys.path so bot can be imported
@@ -51,8 +70,13 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.error(f"Could not launch Telegram bot in background: {e}")
 
+    if settings.APP_ENV == "production" or os.getenv("RENDER_EXTERNAL_URL"):
+        keep_alive_task = asyncio.create_task(keep_alive_pinger())
+
     yield
 
+    if keep_alive_task:
+        keep_alive_task.cancel()
     if bot_task:
         bot_task.cancel()
     await engine.dispose()

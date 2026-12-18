@@ -59,7 +59,17 @@ async def main():
 
     logger.info("BeatWave Bot started listening...")
     try:
-        await dp.start_polling(bot)
+        while True:
+            try:
+                await bot.delete_webhook(drop_pending_updates=False)
+                await dp.start_polling(bot, handle_signals=False)
+                break
+            except asyncio.CancelledError:
+                logger.info("BeatWave Bot task cancelled, shutting down cleanly.")
+                raise
+            except Exception as e:
+                logger.error(f"Bot polling error (retrying in 5s): {e}")
+                await asyncio.sleep(5)
     finally:
         await bot.session.close()
 
