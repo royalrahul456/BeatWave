@@ -23,6 +23,9 @@ class QueueService:
         provider: str,
         provider_track_id: str
     ) -> Optional[Track]:
+        provider_meta = await provider_service.get_track(provider, provider_track_id)
+        if not provider_meta:
+            return None
         result = await db.execute(
             select(Track).where(
                 and_(Track.provider == provider, Track.provider_track_id == provider_track_id)
@@ -30,17 +33,7 @@ class QueueService:
         )
         track = result.scalar_one_or_none()
         if track:
-            if not track.audio_url:
-                provider_meta = await provider_service.get_track(provider, provider_track_id)
-                if provider_meta and provider_meta.audio_url:
-                    track.audio_url = provider_meta.audio_url
-                    await db.flush()
             return track
-
-        # Fetch from provider
-        provider_meta = await provider_service.get_track(provider, provider_track_id)
-        if not provider_meta:
-            return None
 
         track = Track(
             provider=provider,
@@ -65,9 +58,9 @@ class QueueService:
         user_id: uuid.UUID,
         provider: str,
         provider_track_id: str,
-        play_now: bool = True
+        play_now: bool = False
     ) -> Tuple[bool, str, Optional[QueueItem]]:
-        room = await db.get(MusicRoom, room_id)
+        room = await db.get(MusicRoom, room_id, with_for_update=True)
         if not room or room.status == "ended":
             return False, "Room is not active", None
 
@@ -83,7 +76,7 @@ class QueueService:
         window_seconds = 300
         max_requests = 30
         if group_settings:
-            max_requests = max(group_settings.max_requests_per_user_window, 30)
+            max_requests = group_settings.max_requests_per_user_window
 
         window_start = utc_now() - timedelta(seconds=window_seconds)
         count_res = await db.execute(
@@ -116,7 +109,7 @@ class QueueService:
                     )
                 )
             )
-            if dup_res.scalar_one_or_none():
+            if dup_res.scalars().first():
                 return False, "Track is already in the queue or currently playing", None
 
         # Determine next position
@@ -175,7 +168,7 @@ class QueueService:
             select(QueueItem)
             .where(and_(QueueItem.room_id == room_id, QueueItem.status.in_(["current", "queued"])))
             .options(selectinload(QueueItem.track), selectinload(QueueItem.requested_by))
-            .order_by(QueueItem.status.desc(), QueueItem.position.asc())
+            .order_by(QueueItem.status.asc(), QueueItem.position.asc())
         )
         return list(result.scalars().all())
 
@@ -185,8 +178,9 @@ class QueueService:
         room_id: uuid.UUID,
         item_id: uuid.UUID
     ) -> bool:
-        item = await db.get(QueueItem, item_id)
-        if not item or item.room_id != room_id:
+        await db.get(MusicRoom, room_id, with_for_update=True)
+        item = await db.get(QueueItem, item_id, with_for_update=True)
+        if not item or item.room_id != room_id or item.status != "queued":
             return False
 
         item.status = "removed"

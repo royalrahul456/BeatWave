@@ -189,7 +189,7 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                     style={{ backgroundColor: theme.primary }}
                   >
                     <Play className="w-3 h-3 fill-current" />
-                    <span>Play in Room</span>
+                    <span>Queue in room</span>
                   </button>
 
                   <button
@@ -225,11 +225,9 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({
                         <span className="text-[10px] font-mono text-gray-500 w-4 text-center">
                           {idx + 1}
                         </span>
-                        <img
-                          src={t.artwork_url || 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=100'}
-                          alt={t.title}
-                          className="w-9 h-9 rounded-lg object-cover flex-shrink-0"
-                        />
+                        <div className="w-9 h-9 rounded-lg bg-cyan-900 flex items-center justify-center">
+                          <Music2 size={18}/>
+                        </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-bold text-white truncate">{t.title}</p>
                           <p className="text-[10px] text-gray-400 truncate">{t.artist || 'Artist'}</p>

@@ -15,7 +15,9 @@ if sys.platform == "win32":
 
 import uuid
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from app.api.deps import check_room
+from app.services.telegram_auth import session_user
+from fastapi import HTTPException, FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -29,6 +31,7 @@ from app.schemas.domain import PlaybackStateResponse, QueueItemResponse
 from app.models.entities import utc_now
 
 logger = logging.getLogger("BeatWave")
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 async def keep_alive_pinger():
@@ -58,7 +61,7 @@ async def lifespan(app: FastAPI):
     # Launch Telegram bot background task if token is set
     bot_task = None
     keep_alive_task = None
-    if settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_BOT_TOKEN != "demo_bot_token":
+    if settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_BOT_TOKEN != "demo_bot_token" and os.path.isdir(os.path.join(repo_root, "bot")):
         try:
             # Add project root to sys.path so bot can be imported
             project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -105,40 +108,31 @@ app.include_router(api_router, prefix="/api/v1")
 # WebSocket endpoint
 @app.websocket("/api/v1/rooms/{room_id}/ws")
 async def websocket_room_endpoint(websocket: WebSocket, room_id: uuid.UUID):
-    await ws_manager.connect(room_id, websocket)
+    await websocket.accept()
     try:
-        # Send initial snapshot upon connection
+        token = await asyncio.wait_for(websocket.receive_text(), timeout=8)
+        uid = session_user(token)
+        if not uid:
+            await websocket.close(code=4401)
+            return
         async with async_session_maker() as session:
-            playback = await playback_service.get_state(session, room_id)
-            if playback:
-                track = playback.current_queue_item.track if playback.current_queue_item else None
-                duration_ms = track.duration_ms if track else 0
-                current_pos = playback_service.calculate_current_position(playback, duration_ms)
-
-                snapshot_dto = PlaybackStateResponse(
-                    room_id=playback.room_id,
-                    status=playback.status,
-                    current_queue_item=QueueItemResponse.model_validate(playback.current_queue_item) if playback.current_queue_item else None,
-                    position_ms=current_pos,
-                    started_at=playback.started_at,
-                    paused_at=playback.paused_at,
-                    playback_rate=playback.playback_rate,
-                    loop_mode=playback.loop_mode,
-                    version=playback.version,
-                    server_time=utc_now()
-                )
-                await websocket.send_json({
-                    "type": "playback.snapshot",
-                    "data": snapshot_dto.model_dump(mode="json")
-                })
-
-        while True:
-            data = await websocket.receive_text()
-            if data == "ping":
-                await websocket.send_text("pong")
+            await check_room(session, room_id, uid)
+        await ws_manager.connect(room_id, websocket)
+        await websocket.send_json({"type": "room.changed"})
+        while await asyncio.wait_for(websocket.receive_text(), timeout=60) == "ping":
+            if not session_user(token):
+                await websocket.close(code=4401)
+                return
+            async with async_session_maker() as session:
+                await check_room(session, room_id, uid)
+            await websocket.send_text("pong")
+    except HTTPException:
+        await websocket.close(code=4403)
+    except asyncio.TimeoutError:
+        await websocket.close(code=4408)
     except WebSocketDisconnect:
-        ws_manager.disconnect(room_id, websocket)
-    except Exception:
+        return
+    finally:
         ws_manager.disconnect(room_id, websocket)
 
 
@@ -154,7 +148,9 @@ if os.path.exists(frontend_dir):
         # Don't intercept API or docs routes
         if full_path.startswith("api/") or full_path in ("docs", "redoc", "openapi.json"):
             return None
-        candidate = os.path.join(frontend_dir, full_path)
+        candidate = os.path.realpath(os.path.join(frontend_dir, full_path))
+        if not candidate.startswith(os.path.realpath(frontend_dir) + os.sep):
+            raise HTTPException(404)
         if full_path and os.path.exists(candidate) and os.path.isfile(candidate):
             return FileResponse(candidate)
         return FileResponse(os.path.join(frontend_dir, "index.html"))

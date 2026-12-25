@@ -17,12 +17,12 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
 
     # Telegram
-    TELEGRAM_BOT_TOKEN: str = "9127560701:AAFK_FBkKgN_MsfNsC9XfgMMLJbG8CeOWqs"
+    TELEGRAM_BOT_TOKEN: str = ""
     TELEGRAM_WEBHOOK_SECRET: str = ""
     TELEGRAM_WEBHOOK_URL: str = ""
 
     # Authentication / Sessions
-    APP_SESSION_SECRET: str = "beatwave-super-secret-key-at-least-32-chars-long"
+    APP_SESSION_SECRET: str = ""
     TELEGRAM_INITDATA_MAX_AGE_SECONDS: int = 86400
 
     # Database & Cache

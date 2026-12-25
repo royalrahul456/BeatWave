@@ -1,75 +1,26 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react'
+import type { LiquidGlass } from '@ybouane/liquidglass'
 
-interface LiquidGlassCardProps {
-  children: React.ReactNode;
-  className?: string;
-  variant?: 'cyan' | 'default';
-  onClick?: () => void;
-}
-
-export const LiquidGlassCard: React.FC<LiquidGlassCardProps> = ({
-  children,
-  className = '',
-  variant = 'cyan',
-  onClick
-}) => {
-  const cardRef = useRef<HTMLDivElement>(null);
-
+export function LiquidGlassCard({ children }: { children: React.ReactNode }) {
+  const root = useRef<HTMLDivElement>(null)
+  const glass = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    let instance: any = null;
-    let isCancelled = false;
-
-    // Dynamically attempt to initialize LiquidGlass if available in the browser environment
-    async function initGlass() {
-      try {
-        const mod = await import('@ybouane/liquidglass');
-        const LiquidGlass = mod.LiquidGlass || (mod as any).default;
-
-        if (LiquidGlass && cardRef.current && !isCancelled) {
-          // Initialize WebGL effect on element with selective Black + Cyan preset
-          instance = LiquidGlass.init(cardRef.current, {
-            blurAmount: 0.35,
-            refraction: 0.40,
-            chromAberration: 0.03,
-            edgeHighlight: 0.15,
-            specular: 0.10,
-            fresnel: 0.85,
-            cornerRadius: 24,
-            tint: [0.0, 0.95, 1.0, 0.08] // Subtle cyan tint
-          });
-        }
-      } catch (err) {
-        // Fallback transparently active via CSS
-      }
-    }
-
-    initGlass();
-
-    return () => {
-      isCancelled = true;
-      if (instance && typeof instance.destroy === 'function') {
-        try {
-          instance.destroy();
-        } catch (e) {
-          // Ignore teardown errors
-        }
-      }
-    };
-  }, []);
-
-  const baseStyle = variant === 'cyan' ? 'glass-panel-cyan' : 'glass-panel';
-
-  return (
-    <div
-      ref={cardRef}
-      onClick={onClick}
-      className={`relative rounded-3xl p-5 overflow-hidden transition-all duration-300 ${baseStyle} ${className}`}
-    >
-      {/* Specular glare simulation layer */}
-      <div className="absolute inset-0 bg-gradient-to-tr from-cyan-500/10 via-transparent to-white/5 pointer-events-none rounded-3xl" />
-      <div className="relative z-10">
-        {children}
-      </div>
-    </div>
-  );
-};
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGL2RenderingContext) return
+    let instance: LiquidGlass | undefined
+    let disposed = false
+    import('@ybouane/liquidglass').then(async mod => {
+      if (disposed || !root.current || !glass.current) return
+      const effect = await mod.LiquidGlass.init({
+        root: root.current, glassElements: [glass.current],
+        defaults: { blurAmount: .22, refraction: .35, cornerRadius: 20, zRadius: 10, edgeHighlight: .08 }
+      })
+      if (disposed) effect.destroy()
+      else instance = effect
+    }).catch(() => console.info('BeatWave using CSS glass'))
+    return () => { disposed = true; instance?.destroy() }
+  }, [])
+  return <div ref={root} className="lens">
+    <div className="lens-bg" />
+    <div ref={glass} className="lens-pane"><div>{children}</div></div>
+  </div>
+}

@@ -1,6 +1,6 @@
 import uuid
 from typing import List, Optional
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, and_
@@ -33,13 +33,14 @@ from app.schemas.domain import (
     LoopRequestSchema,
     SetDJRequestSchema,
 )
-from app.api.deps import get_current_user
-from app.services.telegram_auth import telegram_auth_service
+from app.api.deps import get_current_user, check_room
+from app.services.telegram_auth import telegram_auth_service, issue_session
 from app.services.room_service import room_service
 from app.services.queue_service import queue_service
 from app.services.playback_service import playback_service
-from app.services.provider import provider_service
-from app.services.lyrics_service import lyrics_service
+from app.services.provider import provider_service, render_demo, SONGS
+from fastapi import Response
+
 
 router = APIRouter()
 
@@ -79,7 +80,7 @@ async def create_telegram_session(
         display_name=display_name
     )
 
-    token = f"token_{user.telegram_user_id}"
+    token = issue_session(user.telegram_user_id)
     user_dto = UserResponse(
         id=user.id,
         telegram_user_id=user.telegram_user_id,
@@ -108,8 +109,9 @@ async def get_or_create_group_room(
     db: AsyncSession = Depends(get_db)
 ):
     group = await room_service.get_or_create_group(db, telegram_chat_id, title=title, chat_type=chat_type)
+    await db.get(TelegramGroup, group.id, with_for_update=True)
     room = await room_service.get_or_create_room(db, group.id, created_by_user_id=user.id)
-    await room_service.update_member_presence(db, room.id, user.id)
+    await check_room(db, room.id, user.telegram_user_id)
 
     # Fetch room details
     return await get_room(room.id, user=user, db=db)
@@ -131,16 +133,17 @@ async def get_room(
     current_dj = await room_service.get_dj(db, room.id)
     is_dj = await room_service.is_dj_or_admin(db, room.id, user.id)
 
+    recent = utc_now() - timedelta(seconds=45)
     # Count active members and load user details
     mem_res = await db.execute(
-        select(func.count(RoomMember.id)).where(RoomMember.room_id == room.id)
+        select(func.count(RoomMember.id)).where(RoomMember.room_id == room.id, RoomMember.last_seen_at >= recent)
     )
     members_count = mem_res.scalar() or 1
 
     mem_users_res = await db.execute(
         select(User)
         .join(RoomMember, RoomMember.user_id == User.id)
-        .where(RoomMember.room_id == room.id)
+        .where(RoomMember.room_id == room.id, RoomMember.last_seen_at >= recent)
         .limit(15)
     )
     room_members = list(mem_users_res.scalars().all())
@@ -173,7 +176,7 @@ async def get_room(
         group_title=group.title if group else "BeatWave Room",
         status=room.status,
         is_dj=is_dj,
-        is_admin=is_dj,
+        is_admin=db.info.get("admin", False),
         current_dj=UserResponse.model_validate(current_dj) if current_dj else None,
         members_count=members_count,
         members=members_dto,
@@ -219,9 +222,17 @@ async def get_room_queue(
     return [QueueItemResponse.model_validate(item) for item in items]
 
 
+@router.get("/demo/{key}.wav")
+def demo_audio(key: str):
+    if key not in SONGS:
+        raise HTTPException(404, "Unknown demo")
+    return Response(render_demo(key), media_type="audio/wav",
+                    headers={"Cache-Control": "public, max-age=86400"})
+
+
 @router.get("/catalogue")
 async def get_catalogue():
-    """Returns the curated BeatWave repo tracks and genre playlists."""
+    """Returns the original demo catalogue."""
     return provider_service.get_catalogue()
 
 
@@ -249,7 +260,7 @@ async def get_room_lyrics(
     if not track:
         return {"found": False, "synced": False, "lines": [], "plain": "No track details available"}
 
-    return await lyrics_service.get_lyrics(track.title, track.artist or "", track.duration_ms or 0)
+    return {"found": False, "synced": False, "lines": [], "plain": "Lyrics unavailable"}
 
 
 @router.post("/rooms/{room_id}/requests", response_model=QueueItemResponse)
@@ -259,13 +270,15 @@ async def add_track_request(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    if body.play_now and not await room_service.is_dj_or_admin(db, room_id, user.id):
+        raise HTTPException(403, "Only the DJ can interrupt playback")
     success, message, item = await queue_service.add_track_request(
         db=db,
         room_id=room_id,
         user_id=user.id,
         provider=body.provider,
         provider_track_id=body.provider_track_id,
-        play_now=body.play_now if body.play_now is not None else True
+        play_now=bool(body.play_now)
     )
     if not success or not item:
         raise HTTPException(status_code=400, detail=message)
@@ -351,26 +364,13 @@ async def skip_playback(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    playback = await playback_service.get_state(db, room_id)
-    if not playback:
-        raise HTTPException(status_code=404, detail="Playback state not found")
-
-    track = playback.current_queue_item.track if playback.current_queue_item else None
-    duration_ms = track.duration_ms if track else 0
-    current_pos = playback_service.calculate_current_position(playback, duration_ms) if playback else 0
-
-    # If the track has naturally reached its end, any participant's client can trigger the advance
-    track_ended = (duration_ms > 0 and current_pos >= duration_ms - 2000)
-    if not track_ended:
-        is_dj = await room_service.is_dj_or_admin(db, room_id, user.id)
-        if not is_dj:
-            raise HTTPException(status_code=403, detail="Only the DJ can control playback")
+    if not await room_service.is_dj_or_admin(db, room_id, user.id):
+        raise HTTPException(403, "Only the DJ can skip tracks")
 
     success, msg, pb = await playback_service.skip(db, room_id)
     if not success or not pb:
         raise HTTPException(status_code=400, detail=msg)
 
-    await db.commit()
     return await get_room_state(room_id, user=user, db=db)
 
 
@@ -406,7 +406,6 @@ async def shuffle_playback(
     if not success or not playback:
         raise HTTPException(status_code=400, detail=msg)
 
-    await db.commit()
     return await get_room_state(room_id, user=user, db=db)
 
 
@@ -424,7 +423,6 @@ async def previous_playback(
     if not success or not playback:
         raise HTTPException(status_code=400, detail=msg)
 
-    await db.commit()
     return await get_room_state(room_id, user=user, db=db)
 
 
@@ -452,6 +450,9 @@ async def appoint_dj(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    # Appoint DJ
+    if not db.info.get("admin"):
+        raise HTTPException(403, "Only a group admin can appoint a DJ")
+    if not await db.scalar(select(RoomMember.id).filter_by(room_id=room_id, user_id=body.user_id)):
+        raise HTTPException(400, "Select a room member")
     await room_service.set_dj(db, room_id, body.user_id, assigned_by_user_id=user.id)
     return {"message": "DJ appointed successfully", "dj_user_id": body.user_id}

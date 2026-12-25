@@ -14,6 +14,7 @@ from bot.handlers.playback import router as playback_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("BeatWaveBot")
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 async def main():
@@ -43,7 +44,7 @@ async def main():
             types.BotCommand(command="nowplaying", description="🎧 Current song & live progress bar"),
             types.BotCommand(command="queue", description="📜 View upcoming playlist queue"),
             types.BotCommand(command="room", description="🚀 Launch the Liquid Glass Mini App"),
-            types.BotCommand(command="theme", description="🎨 Choose your visual glass theme"),
+            types.BotCommand(command="shuffle", description="Shuffle upcoming tracks (DJ)"),
             types.BotCommand(command="dj", description="👑 View DJ status & room controls"),
             types.BotCommand(command="pause", description="⏸ Pause playback (DJ)"),
             types.BotCommand(command="resume", description="▶ Resume playback (DJ)"),

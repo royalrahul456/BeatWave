@@ -149,6 +149,7 @@ class RoomService:
         user_id: uuid.UUID,
         assigned_by_user_id: Optional[uuid.UUID] = None
     ) -> RoomRole:
+        await db.get(MusicRoom, room_id, with_for_update=True)
         # Clear existing DJ
         result = await db.execute(
             select(RoomRole).where(and_(RoomRole.room_id == room_id, RoomRole.role == "dj"))
@@ -156,6 +157,7 @@ class RoomService:
         existing = result.scalars().all()
         for role in existing:
             await db.delete(role)
+        await db.flush()
 
         new_role = RoomRole(
             room_id=room_id,
@@ -178,11 +180,7 @@ class RoomService:
         if dj and dj.id == user_id:
             return True
 
-        # If no DJ is assigned, any member in the room can control playback until a DJ is appointed
-        if not dj:
-            return True
-
-        return False
+        return bool(db.info.get("admin"))
 
 
 room_service = RoomService()

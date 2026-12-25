@@ -1,0 +1,84 @@
+body.theme-cyan { background:#06090d; color:#f5fafc; }
+.wave {
+  --ice:#55ede8;
+  --mute:#a3b3c3;
+  --line:#ffffff16;
+  max-width:560px;
+  padding:calc(8px + max(env(safe-area-inset-top), var(--tg-content-safe-area-inset-top,0px))) 20px 155px;
+  margin:auto;
+  font: 15px/1.45 "Plus Jakarta Sans", system-ui,sans-serif;
+  overflow-wrap:anywhere;
+}
+.wave :focus-visible {outline:2px solid var(--ice); outline-offset:3px}
+.wave :is(header,main,footer) button,.gate button {
+  min-width:44px; min-height:44px; display:inline-flex; align-items:center;
+  justify-content:center; border-radius:16px; gap:6px; touch-action:manipulation;
+}
+.wave button:disabled {opacity:.42; cursor:default}
+.wave button:not(:disabled):active {transform:scale(.96)}
+.wave :is(header,.brand,.heading,.song,.title,.times,.controls,.monitor,nav,.find) {display:flex;align-items:center}
+.wave :is(.heading,.times,.controls,nav) {justify-content:space-between}
+.wave header {margin-bottom:14px;gap:6px}
+.wave .brand {font-weight:700;letter-spacing:-1px;font-size:21px;gap:8px;margin-right:auto}
+.wave .brand svg {color:var(--ice);width:30px;height:30px;stroke-width:2.8}
+.wave .people {font-weight:600;font-size:13px;padding:0 13px;border:1px solid var(--line);background:#10161c}
+.wave .art {position:relative;isolation:isolate;border-radius:26px;overflow:hidden;border:1px solid #ffffff1c}
+.wave .cover {width:100%;height:clamp(202px,37vh,364px);display:block;object-fit:cover}
+.wave .caption {position:absolute;bottom:0;left:0;right:0;padding:44px 20px 17px;background:linear-gradient(transparent,#030912ec);font-weight:600;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.lens {position:absolute;top:16px;left:16px;width:90px;height:32px;pointer-events:none}
+.lens-bg,.lens-pane {position:absolute;inset:0;border-radius:20px}
+.lens-bg {background:linear-gradient(120deg,#1f5562aa,#051022aa)}
+.lens-pane {background:#06152099;backdrop-filter:blur(12px);border:1px solid #ffffff3d;overflow:hidden}
+.lens-pane>div {display:flex;align-items:center;justify-content:center;height:100%;gap:7px;position:relative;z-index:2;font-size:10px;font-weight:700;letter-spacing:1.2px}
+.lens-pane i {width:7px;height:7px;border-radius:50%;background:#b9c5d5}
+.lens-pane i.live {background:var(--ice);box-shadow:0 0 9px #00ffdd88}
+.wave .title {margin:20px 0 10px}
+.wave h1 {font-size:clamp(24px,6vw,32px);font-weight:700;line-height:1.2;letter-spacing:-1px}
+.wave h2 {font-size:18px;font-weight:700;letter-spacing:-.5px;margin:18px 0 10px}
+.wave .heading h2 {margin:0}
+.wave .heading button,.wave .active,.wave nav [aria-current] {color:var(--ice)}
+.wave .heading button {font-size:13px;font-weight:600}
+.wave .copy {flex:1;min-width:0}
+.wave p,.wave small,.wave .hint,.wave .times {color:var(--mute);font-size:13px;margin-top:5px}
+.wave h2 small {background:#19252e;border-radius:9px;padding:2px 7px;margin-left:4px}
+.wave .seek {width:100%;height:32px;background:transparent;appearance:none;display:block;cursor:pointer;touch-action:pan-y}
+.seek::-webkit-slider-runnable-track {height:5px;border-radius:6px;background:linear-gradient(to right,var(--ice) var(--fill),#26323d var(--fill))}
+.seek::-webkit-slider-thumb {appearance:none;height:14px;width:14px;border-radius:50%;background:var(--ice);margin-top:-4.5px}
+.seek::-moz-range-progress {background:var(--ice)}
+.wave .times {font-variant-numeric:tabular-nums;font-size:12px;margin-top:-3px}
+.wave .controls {margin:6px auto 16px;max-width:360px}
+.wave .play,.wave .cta {color:#041517;background:var(--ice);font-weight:700}
+.wave main .play {border-radius:50%;width:64px;height:64px}
+.wave .cta {margin-top:13px;width:100%;height:52px}
+.wave .hint {text-align:center;font-size:12px;margin:15px 0}
+.wave .next {border-top:1px solid var(--line);margin-top:20px;padding-top:10px}
+.wave .song {gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+.wave .thumb {width:44px;height:44px;border-radius:13px;display:grid;place-items:center;margin-right:4px;background:linear-gradient(140deg,#4adfd8,#10607a 55%,#16132d)}
+.wave .orbit {filter:hue-rotate(164deg)}
+.wave .haze {filter:hue-rotate(86deg)}
+.wave .tide {filter:hue-rotate(40deg)}
+.wave .song small {display:block;font-size:12px;margin-top:2px}
+.wave .empty,.wave .find {width:100%;padding:14px 12px;border:1px solid var(--line);border-radius:16px;background:#10161d;margin-top:12px;color:#d2e2ee;font-size:14px}
+.wave .find input {flex:1;min-width:0;background:none;font-size:16px;color:white;margin-left:12px}
+.wave footer {position:fixed;z-index:20;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,560px);padding:0 16px max(10px,env(safe-area-inset-bottom),var(--tg-content-safe-area-inset-bottom,0px));background:#080d12f5;border-top:1px solid var(--line);backdrop-filter:blur(18px)}
+.wave .monitor {justify-content:space-between}
+.wave .monitor>div {flex:1}
+.wave .monitor>div>div:last-child {padding:0}
+.wave .mini {font-size:12px;max-width:46%;margin-right:15px}
+.wave nav {border-top:1px solid var(--line);padding-top:5px}
+.wave nav button {flex:1;flex-direction:column;gap:4px;color:var(--mute);font-size:11px;height:54px;font-weight:600}
+.wave .notice,.wave .offline {position:fixed;bottom:140px;left:50%;transform:translateX(-50%);background:#e4fffc;color:#061319;z-index:70;padding:12px 16px;border-radius:16px;width:max-content;max-width:90vw;font-size:14px;font-weight:600}
+.wave .offline {top:12px;bottom:auto;background:#ffdb94}
+.wave.gate {display:grid;justify-items:center;align-content:center;min-height:100dvh;padding:24px;text-align:center;gap:14px}
+.wave.gate svg {color:var(--ice)}
+@media(min-width:840px){
+  .wave {max-width:980px;padding:28px 38px 160px}
+  .wave .stage {display:grid;grid-template-columns:1.1fr 1fr;gap:50px}
+  .wave .next {border:1px solid var(--line);border-radius:24px;background:#0c1219;padding:18px 24px;align-self:start;margin:0}
+  .wave main>section {max-width:620px;margin:auto}
+  .wave footer {border:1px solid var(--line);border-radius:24px;bottom:12px}
+  .wave header {margin-bottom:25px}
+}
+@media(prefers-reduced-motion:reduce){
+  .wave *,body.theme-cyan {animation:none!important;transition:none!important}
+}

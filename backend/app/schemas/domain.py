@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional, List
 from uuid import UUID
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class HealthResponse(BaseModel):
@@ -46,6 +46,13 @@ class TrackResponse(BaseModel):
     audio_url: Optional[str] = None
     source_attribution: Optional[str] = None
     availability_status: str
+
+    @model_validator(mode="after")
+    def restrict_legacy_sources(self):
+        if self.provider != "synth":
+            self.audio_url = None
+            self.availability_status = "unavailable"
+        return self
 
     class Config:
         from_attributes = True

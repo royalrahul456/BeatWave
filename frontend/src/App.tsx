@@ -1,53 +1,41 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Home, Disc3, Search, User as UserIcon, AlertCircle, ListPlus } from 'lucide-react';
-import { Room, QueueItem, Track, User, ThemeId, Playlist } from './types';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Activity, Users, ListMusic, Search, Plus, X, Play, Pause, SkipBack, SkipForward,
+  Repeat, Repeat1, Shuffle, SlidersHorizontal, Library, ListPlus, Headphones, ChevronRight } from 'lucide-react';
+import type { Track, Playlist } from './types';
 import { THEMES } from './theme';
-import { HomeView } from './components/HomeView';
-import { NowPlaying } from './components/NowPlaying';
-import { SearchView } from './components/SearchView';
-import { ProfileView } from './components/ProfileView';
+import { useRoom, tg } from './room';
+import { Cover } from './components/Cover';
+import { LiquidGlassCard } from './components/LiquidGlassCard';
+import './player.css';
 import { AudioPlayer } from './components/AudioPlayer';
-import { MiniPlayer } from './components/MiniPlayer';
 import { PlaylistModal } from './components/PlaylistModal';
 import { EqualizerModal, EQ_PRESETS, EqPresetId } from './components/EqualizerModal';
 
-export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'home' | 'now_playing' | 'search' | 'profile'>('home');
-  const [currentTheme, setCurrentTheme] = useState<ThemeId>(() => {
-    return (localStorage.getItem('beatwave_theme') as ThemeId) || 'purple';
-  });
-  const [room, setRoom] = useState<Room | null>(null);
-  const [queue, setQueue] = useState<QueueItem[]>([]);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Custom User Playlists
-  const [playlists, setPlaylists] = useState<Playlist[]>(() => {
-    const saved = localStorage.getItem('beatwave_user_playlists');
-    if (saved) {
-      try { return JSON.parse(saved); } catch (e) {}
-    }
-    return [
-      {
-        id: 'pl-party',
-        title: '🔥 Group Party Hits',
-        description: 'High-energy tracks for group listening',
-        tracks: [],
-        gradient: 'linear-gradient(135deg, #f59e0b, #ef4444)',
-        created_at: new Date().toISOString()
-      },
-      {
-        id: 'pl-chill',
-        title: '🌙 Midnight Glass Chill',
-        description: 'Lo-fi & smooth synths',
-        tracks: [],
-        gradient: 'linear-gradient(135deg, #06b6d4, #3b82f6)',
-        created_at: new Date().toISOString()
-      }
-    ];
-  });
+const tabs = [
+  ['Player', Headphones], ['Search', Search], ['Queue', ListMusic], ['Room', Users]
+] as const;
+const clock = (ms: number) => Math.floor(ms/60000) + ':' + String(Math.floor(ms/1000)%60).padStart(2,'0');
+
+function loadLists(): Playlist[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem('beatwave_user_playlists') || '[]');
+    return Array.isArray(saved) ? saved.filter(p => p && Array.isArray(p.tracks)) : [];
+  } catch { return []; }
+}
+
+export const App: React.FC = () => {
+  const { room, user, queue, error, connection, received, request, refresh } = useRoom();
+  const [tab, setTab] = useState(0);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Track[]>([]);
+  const [searchStatus, setSearchStatus] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(performance.now());
+  const [drag, setDrag] = useState<number>();
+  const [playlists, setPlaylists] = useState(loadLists);
+  const activeThemeConfig = THEMES.cyan;
   const [isPlaylistModalOpen, setIsPlaylistModalOpen] = useState(false);
   const [trackToAddToPlaylist, setTrackToAddToPlaylist] = useState<Track | null>(null);
 
@@ -56,317 +44,6 @@ export const App: React.FC = () => {
   const [eqEnabled, setEqEnabled] = useState(false);
   const [eqPreset, setEqPreset] = useState<EqPresetId | 'custom'>('balanced');
   const [eqGains, setEqGains] = useState<number[]>(EQ_PRESETS.balanced.gains);
-
-  useEffect(() => {
-    localStorage.setItem('beatwave_user_playlists', JSON.stringify(playlists));
-  }, [playlists]);
-
-  const activeThemeConfig = THEMES[currentTheme] || THEMES.purple;
-
-  // Extract query params (supports ?room_id=..., Telegram ?tgWebAppStartParam=..., and tg.initDataUnsafe.start_param)
-  const getInitialRoomId = (): string | null => {
-    const params = new URLSearchParams(window.location.search);
-    const qParam = params.get('room_id') || params.get('tgWebAppStartParam');
-    if (qParam) {
-      localStorage.setItem('beatwave_active_room_id', qParam);
-      return qParam;
-    }
-
-    const tg = (window as any).Telegram?.WebApp;
-    const tgParam = tg?.initDataUnsafe?.start_param;
-    if (tgParam) {
-      localStorage.setItem('beatwave_active_room_id', tgParam);
-      return tgParam;
-    }
-
-    const saved = localStorage.getItem('beatwave_active_room_id');
-    if (saved) return saved;
-
-    return null;
-  };
-
-  const roomIdFromUrl = getInitialRoomId();
-
-  // Apply theme to document, root CSS variables, & Telegram WebApp
-  useEffect(() => {
-    const theme = THEMES[currentTheme] || THEMES.purple;
-    document.body.className = `theme-${currentTheme}`;
-    localStorage.setItem('beatwave_theme', currentTheme);
-
-    const root = document.documentElement;
-    root.style.setProperty('--theme-primary', theme.primary);
-    root.style.setProperty('--theme-secondary', theme.secondary);
-    root.style.setProperty('--theme-glow', theme.glow);
-    root.style.setProperty('--theme-bg', theme.bg);
-    root.style.setProperty('--theme-bg-elevated', theme.bgElevated);
-    root.style.setProperty('--theme-accent-rgb', theme.accentRgb);
-    root.style.setProperty('--theme-card-bg', `${theme.bgElevated}cc`);
-    root.style.setProperty('--theme-border', `${theme.primary}40`);
-
-    const tg = (window as any).Telegram?.WebApp;
-    if (tg) {
-      try {
-        tg.setHeaderColor(theme.bg);
-        tg.setBackgroundColor(theme.bg);
-      } catch (e) {
-        // Fallback
-      }
-    }
-  }, [currentTheme]);
-
-  // Initialize Telegram WebApp SDK
-  useEffect(() => {
-    const tg = (window as any).Telegram?.WebApp;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-
-      const tgUser = tg.initDataUnsafe?.user;
-      if (tgUser) {
-        setCurrentUser({
-          id: String(tgUser.id),
-          telegram_user_id: tgUser.id,
-          username: tgUser.username,
-          display_name: `${tgUser.first_name || ''} ${tgUser.last_name || ''}`.trim() || tgUser.username,
-          photo_url: tgUser.photo_url,
-          is_premium: Boolean(tgUser.is_premium)
-        });
-      }
-    }
-  }, []);
-
-  // Authenticate session & load room
-  useEffect(() => {
-    async function initSession() {
-      try {
-        const tg = (window as any).Telegram?.WebApp;
-        const initData = tg?.initData || "demo_init_data";
-
-        // Exchange initData for session token
-        const authRes = await fetch('/api/v1/telegram/session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ init_data: initData })
-        });
-
-        if (!authRes.ok) {
-          throw new Error('Authentication failed');
-        }
-
-        const authData = await authRes.json();
-        setToken(authData.token);
-        if (authData.user) {
-          setCurrentUser((prev) => prev ? { ...prev, ...authData.user } : authData.user);
-        }
-
-        // Fetch or create room
-        let targetRoomId = roomIdFromUrl || getInitialRoomId();
-        if (!targetRoomId) {
-          const tgParam = (window as any).Telegram?.WebApp?.initDataUnsafe?.start_param;
-          if (tgParam) {
-            targetRoomId = tgParam;
-            localStorage.setItem('beatwave_active_room_id', tgParam);
-          }
-        }
-
-        let rData = null;
-        if (targetRoomId) {
-          const roomRes = await fetch(`/api/v1/rooms/${targetRoomId}`, {
-            headers: { 'Authorization': `Bearer ${authData.token}` }
-          });
-          if (roomRes.ok) {
-            rData = await roomRes.json();
-          } else {
-            // Stale or invalid room ID in localStorage/param - clear it so we create/fetch a valid room
-            localStorage.removeItem('beatwave_active_room_id');
-            targetRoomId = null;
-          }
-        }
-
-        // If targetRoomId was invalid, missing, or returned 404, get or create the default room
-        if (!rData) {
-          const groupRes = await fetch('/api/v1/rooms/group/1001234567890?title=BeatWave+Music+Room', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${authData.token}`
-            }
-          });
-          if (groupRes.ok) {
-            rData = await groupRes.json();
-            targetRoomId = rData.id;
-            localStorage.setItem('beatwave_active_room_id', rData.id);
-          }
-        }
-
-        if (rData) {
-          setRoom(rData);
-          const qRes = await fetch(`/api/v1/rooms/${rData.id}/queue`, {
-            headers: { 'Authorization': `Bearer ${authData.token}` }
-          });
-          if (qRes.ok) {
-            const qData = await qRes.json();
-            setQueue(qData);
-          }
-        }
-      } catch (err: any) {
-        setErrorMessage(err.message || 'Error connecting to room');
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    initSession();
-  }, [roomIdFromUrl]);
-
-  // Connect WebSocket for real-time room sync
-  useEffect(() => {
-    if (!room?.id) return;
-
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/api/v1/rooms/${room.id}/ws`;
-    const socket = new WebSocket(wsUrl);
-
-    socket.onmessage = (event) => {
-      try {
-        const payload = JSON.parse(event.data);
-        if (payload.type === 'playback.snapshot') {
-          setRoom((prev) => prev ? { ...prev, playback_state: payload.data } : null);
-        }
-      } catch (e) {
-        // Ping
-      }
-    };
-
-    return () => {
-      socket.close();
-    };
-  }, [room?.id]);
-
-  // Periodic poll to keep room state, queue, and participants continuously updated
-  useEffect(() => {
-    if (!room?.id || !token) return;
-    const interval = setInterval(async () => {
-      try {
-        const [roomRes, qRes] = await Promise.all([
-          fetch(`/api/v1/rooms/${room.id}`, { headers: { 'Authorization': `Bearer ${token}` } }),
-          fetch(`/api/v1/rooms/${room.id}/queue`, { headers: { 'Authorization': `Bearer ${token}` } })
-        ]);
-        if (roomRes.ok) {
-          const rData = await roomRes.json();
-          setRoom(rData);
-        }
-        if (qRes.ok) {
-          const qData = await qRes.json();
-          setQueue(qData);
-        }
-      } catch (e) {
-        // Silently ignore background poll errors
-      }
-    }, 3000);
-    return () => clearInterval(interval);
-  }, [room?.id, token]);
-
-  // Playback Control Handlers
-  const handleControlAction = useCallback(async (action: string, payload?: any) => {
-    if (!room?.id || !token) return;
-
-    try {
-      const res = await fetch(`/api/v1/rooms/${room.id}/controls/${action}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: payload ? JSON.stringify(payload) : undefined
-      });
-
-      if (res.ok) {
-        const updatedState = await res.json();
-        setRoom((prev) => prev ? { ...prev, playback_state: updatedState } : null);
-      }
-    } catch (err) {
-      console.error(`Error performing ${action}:`, err);
-    }
-  }, [room?.id, token]);
-
-  // Search API
-  const handleSearch = useCallback(async (query: string): Promise<Track[]> => {
-    if (!room?.id || !token) return [];
-    try {
-      const res = await fetch(`/api/v1/rooms/${room.id}/search`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ query })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        return data.results || [];
-      }
-    } catch (e) {
-      console.error('Search error:', e);
-    }
-    return [];
-  }, [room?.id, token]);
-
-  // Add Track Request API
-  const handleRequestTrack = useCallback(async (provider: string, trackId: string, playNow: boolean = false) => {
-    if (!room?.id || !token) return { success: false, message: 'Room not connected' };
-    try {
-      const res = await fetch(`/api/v1/rooms/${room.id}/requests`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ provider, provider_track_id: trackId, play_now: playNow })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        // Refresh queue
-        const qRes = await fetch(`/api/v1/rooms/${room.id}/queue`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (qRes.ok) setQueue(await qRes.json());
-
-        // Refresh room state
-        const roomRes = await fetch(`/api/v1/rooms/${room.id}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (roomRes.ok) setRoom(await roomRes.json());
-
-        return { success: true, message: playNow ? 'Playing now!' : 'Added to upcoming queue!' };
-      }
-      return { success: false, message: data.detail || 'Failed to add track' };
-    } catch (e: any) {
-      return { success: false, message: e.message || 'Network error' };
-    }
-  }, [room?.id, token]);
-
-  // Direct select track and switch immediately to Now Playing
-  const handleSelectTrackDirect = async (track: Track) => {
-    await handleRequestTrack(track.provider, track.provider_track_id, true);
-    setActiveTab('now_playing');
-  };
-
-  // Remove Queue Item
-  const handleRemoveQueueItem = useCallback(async (itemId: string) => {
-    if (!room?.id || !token) return;
-    try {
-      const res = await fetch(`/api/v1/rooms/${room.id}/queue/${itemId}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        setQueue((prev) => prev.filter((item) => item.id !== itemId));
-      }
-    } catch (e) {
-      console.error('Error removing item:', e);
-    }
-  }, [room?.id, token]);
 
   // Playlist Handlers
   const handleCreatePlaylist = useCallback((title: string, description?: string) => {
@@ -382,13 +59,13 @@ export const App: React.FC = () => {
   }, [activeThemeConfig]);
 
   const handleDeletePlaylist = useCallback((playlistId: string) => {
-    setPlaylists(prev => prev.filter(p => p.id !== playlistId));
+    if (window.confirm("Delete this playlist from this device?")) setPlaylists(prev => prev.filter(p => p.id !== playlistId));
   }, []);
 
   const handleAddTrackToPlaylist = useCallback((playlistId: string, track: Track) => {
     setPlaylists(prev => prev.map(p => {
       if (p.id === playlistId) {
-        if (p.tracks.some(t => t.id === track.id)) return p;
+        if (p.tracks.some(t => t.provider === track.provider && t.provider_track_id === track.provider_track_id)) return p;
         return { ...p, tracks: [...p.tracks, track] };
       }
       return p;
@@ -404,300 +81,219 @@ export const App: React.FC = () => {
     }));
   }, []);
 
-  const handlePlayPlaylist = useCallback(async (playlist: Playlist) => {
-    if (playlist.tracks.length === 0) return;
-    const first = playlist.tracks[0];
-    await handleRequestTrack(first.provider, first.provider_track_id, true);
-    for (let i = 1; i < playlist.tracks.length; i++) {
-      const tr = playlist.tracks[i];
-      await handleRequestTrack(tr.provider, tr.provider_track_id, false);
-    }
-    setActiveTab('now_playing');
-  }, [handleRequestTrack]);
 
-  const [isSliding, setIsSliding] = useState(false);
-  const tabIndex = activeTab === 'home' ? 0 : activeTab === 'now_playing' ? 1 : activeTab === 'search' ? 2 : 3;
+  const pb = room?.playback_state;
+  const current = pb?.current_queue_item;
+  const track = current?.track;
+  const playing = pb?.status === 'playing';
+  const dj = room?.is_dj || room?.is_admin;
+  const duration = track?.duration_ms || 0;
+  const elapsed = Math.min(duration, (pb?.position_ms || 0) +
+    (playing ? Math.max(0, now - received) * pb.playback_rate : 0));
+  const lock = useRef(false);
 
-  const handleTabClick = (tab: 'home' | 'now_playing' | 'search' | 'profile') => {
-    if (tab !== activeTab) {
+  useEffect(() => {
+    document.body.classList.add('theme-cyan');
+    try { localStorage.setItem('beatwave_user_playlists', JSON.stringify(playlists)); }
+    catch { setNotice('Could not save playlists on this device'); }
+  }, [playlists]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(''), 3200);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => setNow(performance.now()), 250);
+    return () => clearInterval(timer);
+  }, [playing]);
+  useEffect(() => { setDrag(undefined); }, [current?.id]);
+  useEffect(() => {
+    window.scrollTo(0,0);
+    const back = tg?.BackButton;
+    if (!back) return;
+    const close = () => {
+      if (isEqualizerOpen) setIsEqualizerOpen(false);
+      else if (isPlaylistModalOpen) setIsPlaylistModalOpen(false);
+      else setTab(0);
+    };
+    if (tab || isEqualizerOpen || isPlaylistModalOpen) back.show();
+    else back.hide();
+    back.onClick(close);
+    return () => back.offClick(close);
+  }, [tab, isEqualizerOpen, isPlaylistModalOpen]);
+
+  useEffect(() => {
+    if (tab !== 1 || !room) return;
+    let cancelled = false;
+    setSearchStatus('Searching…');
+    setResults([]);
+    const timer = setTimeout(async () => {
       try {
-        (window as any).Telegram?.WebApp?.HapticFeedback?.selectionChanged?.();
-      } catch (_) {}
-      setIsSliding(true);
-      setActiveTab(tab);
-      setTimeout(() => setIsSliding(false), 380);
+        const data = await request('/search', {query: query.trim() || 'demo'});
+        if (cancelled) return;
+        setResults(data.results);
+        setSearchStatus(data.results.length ? '' : 'No matching demos. Try another title.');
+      } catch {
+        if (!cancelled) setSearchStatus('Search unavailable. Reopen Search to retry.');
+      }
+    }, 240);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [query, tab, room?.id]);
+
+  async function mutate(work: () => Promise<string>) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    try { setNotice(await work()); }
+    catch (err: any) { setNotice(err.message || 'Please try again'); }
+    finally { refresh.current(); lock.current = false; setBusy(false); }
+  }
+  function control(action: string, body = {}) {
+    return mutate(async () => {
+      await request('/controls/' + action, body);
+      return action === 'shuffle' ? 'Queue shuffled' : '';
+    });
+  }
+  const add = (t: Track) => request('/requests', {
+    provider: t.provider, provider_track_id: t.provider_track_id, play_now: false
+  });
+  const handlePlayPlaylist = (list: Playlist) => mutate(async () => {
+    let count = 0;
+    for (const t of list.tracks) {
+      try { await add(t); count++; }
+      catch (e: any) { return count + ' added. ' + e.message; }
     }
-  };
-
-  if (loading) {
-    return (
-      <div 
-        className="min-h-screen flex flex-col items-center justify-center p-4 text-center"
-        style={{ backgroundColor: activeThemeConfig.bg }}
-      >
-        <div 
-          className="w-16 h-16 rounded-3xl apple-glass flex items-center justify-center mb-4"
-          style={{ color: activeThemeConfig.primary }}
-        >
-          <Disc3 className="w-8 h-8 animate-spin" />
-        </div>
-        <h1 className="text-xl font-extrabold text-white tracking-widest">BEATWAVE</h1>
-        <p className="text-xs text-gray-400 mt-1.5 font-medium">Connecting to synchronized room...</p>
-      </div>
-    );
+    return count + ' tracks added';
+  });
+  function library(t?: Track) {
+    setTrackToAddToPlaylist(t || null);
+    setIsPlaylistModalOpen(true);
+  }
+  function row(t: Track, detail: string, buttons: React.ReactNode, key: string) {
+    return <div className="song" key={key}>
+      <div className={'thumb ' + t.provider_track_id}><Activity size={21}/></div>
+      <div className="copy"><strong>{t.title}</strong><small>{detail}</small></div>
+      {buttons}
+    </div>;
+  }
+  function upcoming(limit?: number) {
+    return queue.length ? queue.slice(0,limit).map((item,i) => row(item.track,
+      (i+1) + ' · ' + (item.requested_by.display_name || 'Listener') + ' · ' + clock(item.track.duration_ms),
+      dj && tab === 2 ? <button aria-label={'Remove '+item.track.title} disabled={busy}
+        onClick={() => mutate(async () => {
+          await request('/queue/' + item.id, undefined, 'DELETE');
+          return 'Removed from queue';
+        })}><X size={18}/></button> : null, item.id)) :
+      <button className="empty" onClick={() => setTab(1)}><Plus size={18}/> Choose a song for the room</button>;
   }
 
-  if (errorMessage && !room) {
-    return (
-      <div 
-        className="min-h-screen flex flex-col items-center justify-center p-6 text-center"
-        style={{ backgroundColor: activeThemeConfig.bg }}
-      >
-        <div className="apple-glass p-8 rounded-[36px] max-w-xs flex flex-col items-center">
-          <AlertCircle className="w-12 h-12 text-red-400 mb-3" />
-          <h2 className="text-lg font-bold text-white mb-2">Connection Error</h2>
-          <p className="text-xs text-gray-400 mb-6">{errorMessage}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className="px-6 py-3 rounded-full apple-play-button text-white text-xs font-bold"
-          >
-            Try Again
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (!room || error) return <div className="wave gate">
+    <Activity size={54}/><h1>BeatWave</h1>
+    <p role="status">{error || 'Connecting to your room…'}</p>
+    {error && tg?.initData && <button className="cta" onClick={() => location.reload()}>Retry</button>}
+  </div>;
 
-  return (
-    <div 
-      className="min-h-screen flex flex-col text-white relative overflow-x-hidden selection:text-white"
-      style={{ backgroundColor: activeThemeConfig.bg }}
-    >
-      {/* Dynamic Ambient Glow Orbs matching active theme */}
-      <div 
-        className="fixed top-[-80px] left-[-80px] w-96 h-96 rounded-full blur-[120px] pointer-events-none opacity-40 transition-all duration-700"
-        style={{ backgroundColor: activeThemeConfig.primary }}
-      />
-      <div 
-        className="fixed top-1/2 right-[-80px] w-96 h-96 rounded-full blur-[130px] pointer-events-none opacity-30 transition-all duration-700"
-        style={{ backgroundColor: activeThemeConfig.secondary }}
-      />
-
-      {/* Main Tab Content */}
-      <main className="flex-1 overflow-y-auto relative z-10">
-        {activeTab === 'home' && (
-          <HomeView
-            user={currentUser}
-            room={room}
-            theme={activeThemeConfig}
-            onOpenSearch={() => setActiveTab('search')}
-            onOpenThemeModal={() => setActiveTab('profile')}
-            onRequestTrack={handleRequestTrack}
-            onSelectTrackDirect={handleSelectTrackDirect}
-          />
-        )}
-        {activeTab === 'now_playing' && (
-          <NowPlaying 
-            room={room || undefined}
-            queue={queue}
-            theme={activeThemeConfig}
-            onControlAction={handleControlAction}
-            onRemoveQueueItem={handleRemoveQueueItem}
-            onOpenSearch={() => setActiveTab('search')}
-            onBack={() => setActiveTab('home')}
-            onOpenPlaylist={(track) => {
-              setTrackToAddToPlaylist(track);
-              setIsPlaylistModalOpen(true);
-            }}
-            onOpenEqualizer={() => setIsEqualizerOpen(true)}
-          />
-        )}
-        {activeTab === 'search' && (
-          <SearchView onSearch={handleSearch} onRequestTrack={handleRequestTrack} />
-        )}
-        {activeTab === 'profile' && (
-          <ProfileView 
-            user={currentUser} 
-            room={room} 
-            queueCount={queue.length}
-            currentTheme={currentTheme}
-            theme={activeThemeConfig}
-            onSelectTheme={setCurrentTheme}
-            playlists={playlists}
-            onOpenPlaylistModal={() => {
-              setTrackToAddToPlaylist(null);
-              setIsPlaylistModalOpen(true);
-            }}
-          />
-        )}
-      </main>
-
-      {/* Floating Mini-Player Bar (when browsing outside Music tab) */}
-      {activeTab !== 'now_playing' && room?.playback_state?.current_queue_item?.track && (
-        <MiniPlayer
-          room={room}
-          theme={activeThemeConfig}
-          onExpand={() => handleTabClick('now_playing')}
-          onControlAction={handleControlAction}
-        />
-      )}
-
-      {/* Bottom Synchronized Audio Streaming Engine */}
-      <div className="fixed bottom-24 left-0 right-0 z-30 px-4 pointer-events-auto">
-        <AudioPlayer 
-          playbackState={room?.playback_state} 
-          onTrackEnded={() => handleControlAction('skip')}
-          eqEnabled={eqEnabled}
-          eqGains={eqGains}
-        />
-      </div>
-
-      {/* Floating Apple Liquid Glass Navigation Bar (Prismatic dispersion & spring droplet lens) */}
-      <div className="fixed bottom-4 left-4 right-4 z-40 flex items-center gap-2.5 max-w-md mx-auto pointer-events-auto">
-        {/* Main Frosted Glass Pill Dock */}
-        <nav className="relative flex-1 h-[68px] rounded-[34px] apple-glass-dock flex items-center p-1">
-          {/* Fluid Sliding Optical Glass Droplet Lens */}
-          <div 
-            className="absolute inset-y-[-4px] left-1 pointer-events-none transition-transform will-change-transform z-20"
-            style={{
-              width: 'calc((100% - 8px) / 4)',
-              transform: `translateX(calc(${tabIndex} * 100%)) scale(${isSliding ? '1.14, 1.10' : '1.03, 1.04'})`,
-              transitionDuration: '460ms',
-              transitionTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
-            }}
-          >
-            <div className="w-full h-full px-0.5">
-              <div className="w-full h-full rounded-[32px] apple-glass-lens relative flex flex-col items-center justify-between py-1.5 overflow-hidden">
-                {/* Top specular meniscus */}
-                <div className="w-10 h-[2px] rounded-full bg-white/70 blur-[0.2px] z-10" />
-                
-                {/* Subtle theme aura inside lens */}
-                <div 
-                  className="absolute inset-0 rounded-[32px] opacity-25 blur-sm pointer-events-none"
-                  style={{ background: `radial-gradient(circle at 50% 50%, ${activeThemeConfig.primary} 0%, transparent 72%)` }}
-                />
-
-                {/* Bottom specular meniscus */}
-                <div className="w-8 h-[1.5px] rounded-full bg-white/35 z-10" />
-              </div>
-            </div>
+  return (<div className="wave">
+    <header>
+      <div className="brand"><Activity/>BeatWave</div>
+      <button className="people" onClick={() => setTab(3)}><Users size={16}/>{room.members_count}</button>
+      <button aria-label="My playlists" onClick={() => library()}><Library size={21}/></button>
+    </header>
+    {connection && <p className="offline" role="status">{connection} · Waiting for room updates</p>}
+    <main>
+      {tab === 0 && <div className="stage">
+        <section>
+          <div className="art">
+            <Cover song={track?.provider_track_id}/>
+            <LiquidGlassCard><i className={playing ? 'live' : ''}/>{playing ? 'LIVE' : track ? pb.status.toUpperCase() : 'READY'}</LiquidGlassCard>
+            <div className="caption">{room.group_title || 'Music room'}</div>
           </div>
-
-          {/* 1. Home Tab */}
-          <button
-            onClick={() => handleTabClick('home')}
-            className="flex-1 h-full relative z-10 flex flex-col items-center justify-center transition-all duration-300 select-none active:scale-95 group"
-          >
-            <div className={`transition-transform duration-300 ${activeTab === 'home' ? 'scale-110' : 'scale-100 opacity-60 group-hover:opacity-90'}`}>
-              <Home 
-                className={`w-5 h-5 transition-colors duration-300 ${activeTab === 'home' ? 'fill-current' : ''}`}
-                style={{ color: activeTab === 'home' ? activeThemeConfig.primary : '#9ca3af' }}
-              />
+          <div className="title">
+            <div className="copy">
+              <h1>{track?.title || 'Start the room'}</h1>
+              <p>{track ? (track.artist || 'Unknown artist') + (track.provider === 'synth' ? ' · Demo' : ' · Unavailable') : 'Everyone can request a song'}</p>
             </div>
-            <span 
-              className="text-[10px] mt-0.5 transition-all duration-300 tracking-tight"
-              style={{ 
-                color: activeTab === 'home' ? activeThemeConfig.primary : '#9ca3af',
-                fontWeight: activeTab === 'home' ? 700 : 500
-              }}
-            >
-              Home
-            </span>
-          </button>
-
-          {/* 2. Play / Music Tab */}
-          <button
-            onClick={() => handleTabClick('now_playing')}
-            className="flex-1 h-full relative z-10 flex flex-col items-center justify-center transition-all duration-300 select-none active:scale-95 group"
-          >
-            <div className={`transition-transform duration-300 ${activeTab === 'now_playing' ? 'scale-110' : 'scale-100 opacity-60 group-hover:opacity-90'}`}>
-              <Disc3 
-                className={`w-5 h-5 transition-colors duration-300 ${activeTab === 'now_playing' ? 'animate-spin' : ''}`}
-                style={{ 
-                  animationDuration: '4s',
-                  color: activeTab === 'now_playing' ? activeThemeConfig.primary : '#9ca3af' 
-                }}
-              />
-            </div>
-            <span 
-              className="text-[10px] mt-0.5 transition-all duration-300 tracking-tight"
-              style={{ 
-                color: activeTab === 'now_playing' ? activeThemeConfig.primary : '#9ca3af',
-                fontWeight: activeTab === 'now_playing' ? 700 : 500
-              }}
-            >
-              Music
-            </span>
-          </button>
-
-          {/* 3. Search Tab */}
-          <button
-            onClick={() => handleTabClick('search')}
-            className="flex-1 h-full relative z-10 flex flex-col items-center justify-center transition-all duration-300 select-none active:scale-95 group"
-          >
-            <div className={`transition-transform duration-300 ${activeTab === 'search' ? 'scale-110' : 'scale-100 opacity-60 group-hover:opacity-90'}`}>
-              <Search 
-                className="w-5 h-5 transition-colors duration-300"
-                style={{ color: activeTab === 'search' ? activeThemeConfig.primary : '#9ca3af' }}
-              />
-            </div>
-            <span 
-              className="text-[10px] mt-0.5 transition-all duration-300 tracking-tight"
-              style={{ 
-                color: activeTab === 'search' ? activeThemeConfig.primary : '#9ca3af',
-                fontWeight: activeTab === 'search' ? 700 : 500
-              }}
-            >
-              Search
-            </span>
-          </button>
-
-          {/* 4. Profile Tab */}
-          <button
-            onClick={() => handleTabClick('profile')}
-            className="flex-1 h-full relative z-10 flex flex-col items-center justify-center transition-all duration-300 select-none active:scale-95 group"
-          >
-            <div className={`transition-transform duration-300 ${activeTab === 'profile' ? 'scale-110' : 'scale-100 opacity-60 group-hover:opacity-90'}`}>
-              <UserIcon 
-                className={`w-5 h-5 transition-colors duration-300 ${activeTab === 'profile' ? 'fill-current' : ''}`}
-                style={{ color: activeTab === 'profile' ? activeThemeConfig.primary : '#9ca3af' }}
-              />
-            </div>
-            <span 
-              className="text-[10px] mt-0.5 transition-all duration-300 tracking-tight"
-              style={{ 
-                color: activeTab === 'profile' ? activeThemeConfig.primary : '#9ca3af',
-                fontWeight: activeTab === 'profile' ? 700 : 500
-              }}
-            >
-              Profile
-            </span>
-          </button>
-        </nav>
-
-        {/* Detached Circular Frosted Glass Action Button */}
-        <button
-          onClick={() => {
-            try {
-              (window as any).Telegram?.WebApp?.HapticFeedback?.impactOccurred?.('light');
-            } catch (_) {}
-            setTrackToAddToPlaylist(room?.playback_state?.current_queue_item?.track || null);
-            setIsPlaylistModalOpen(true);
-          }}
-          className="w-[64px] h-[64px] rounded-full apple-glass-circle-btn flex items-center justify-center transition-all duration-200 active:scale-92 group relative flex-shrink-0"
-          title="Playlists & Quick Add"
-        >
-          <div className="relative">
-            <ListPlus 
-              className="w-6 h-6 text-pink-200 transition-transform duration-200 group-hover:scale-110 group-active:scale-90" 
-            />
-            <div className="absolute inset-0 blur-md opacity-35 bg-pink-300 pointer-events-none" />
+            {track && <button aria-label="Save to playlist" onClick={() => library(track)}><ListPlus/></button>}
+            <button aria-label="Equalizer" onClick={() => setIsEqualizerOpen(true)}><SlidersHorizontal size={21}/></button>
           </div>
-        </button>
+          {track ? <>
+            <input className="seek" type="range" min={0} max={duration} value={drag ?? Math.floor(elapsed)}
+              disabled={!dj || !duration} aria-label="Playback position"
+              style={{'--fill': ((drag ?? elapsed) / (duration || 1) * 100) + '%'} as React.CSSProperties}
+              onChange={e => setDrag(+e.target.value)}
+              onPointerCancel={() => setDrag(undefined)}
+              onPointerUp={e => { control('seek',{position_ms:+e.currentTarget.value}); setDrag(undefined); }}
+              onKeyUp={e => { if (drag !== undefined) { control('seek',{position_ms:drag}); setDrag(undefined); } }}/>
+            <div className="times"><span>{clock(drag ?? elapsed)}</span><span>{clock(duration)}</span></div>
+            <div className="controls">
+              <button aria-label="Shuffle queue" disabled={!dj || busy || queue.length<2} onClick={() => control('shuffle')}><Shuffle size={20}/></button>
+              <button aria-label="Previous" disabled={!dj || busy} onClick={() => control('previous')}><SkipBack fill="currentColor"/></button>
+              <button className="play" aria-label={playing?'Pause':'Resume'} disabled={!dj || busy} onClick={() => control(playing?'pause':'resume')}>
+                {playing ? <Pause fill="currentColor"/> : <Play fill="currentColor"/>}
+              </button>
+              <button aria-label="Skip" disabled={!dj || busy} onClick={() => control('skip')}><SkipForward fill="currentColor"/></button>
+              <button aria-label={'Repeat ' + pb.loop_mode} className={pb.loop_mode==='off'?'':'active'} disabled={!dj || busy}
+                onClick={() => control('loop',{mode:pb.loop_mode==='off'?'track':pb.loop_mode==='track'?'queue':'off'})}>
+                {pb.loop_mode==='track'?<Repeat1/>:<Repeat size={21}/>}
+              </button>
+            </div>
+            {!dj && <p className="hint">The DJ controls playback. You can add songs.</p>}
+          </> : <button className="cta" onClick={() => setTab(1)}><Plus size={19}/>Request a song</button>}
+        </section>
+        <section className="next">
+          <div className="heading"><h2>Up next <small>{queue.length}</small></h2>
+            <button onClick={() => setTab(2)}>Queue <ChevronRight size={15}/></button></div>
+          {upcoming(3)}
+          <div className="hint">DJ · {room.current_dj?.display_name || 'Group admins'}</div>
+        </section>
+      </div>}
+      {tab === 1 && <section>
+        <h1>Search</h1>
+        <label className="find"><Search size={20}/><input type="search" value={query} maxLength={100}
+          placeholder="Song or artist" aria-label="Search demos" onChange={e => setQuery(e.target.value)}/></label>
+        <h2>Original demos</h2>
+        <p role="status">{searchStatus}</p>
+        {results.map(t => row(t, t.artist + ' · ' + clock(t.duration_ms), <>
+          <button aria-label={'Save '+t.title} onClick={() => library(t)}><ListPlus size={20}/></button>
+          <button className="active" disabled={busy} aria-label={'Request '+t.title} onClick={() => mutate(async () => {
+            const item = await add(t);
+            return item.status === 'current' ? 'Now playing ' + t.title : t.title + ' added to queue';
+          })}><Plus/></button>
+        </>,t.id))}
+      </section>}
+      {tab === 2 && <section>
+        <div className="heading"><h1>Queue</h1><button onClick={() => setTab(1)}><Plus size={18}/> Add song</button></div>
+        {track && row(track,pb.status, <button aria-label="Player" onClick={() => setTab(0)}><Activity/></button>,current.id)}
+        <h2>Up next <small>{queue.length}</small></h2>{upcoming()}
+      </section>}
+      {tab === 3 && <section>
+        <h1>{room.group_title || 'Music room'}</h1>
+        <p>Everyone can request songs. The DJ and group admins control playback.</p>
+        <h2>DJ · {room.current_dj?.display_name || 'Group admins'}</h2>
+        <h2>In the room <small>{room.members_count}</small></h2>
+        {room.members?.map(m => <div className="song" key={m.id}>
+          <div className="thumb">{(m.display_name || 'L')[0]}</div>
+          <div className="copy">{m.display_name || 'Listener'} {m.id===user?.id && '(you)'}</div>
+          {m.id===room.current_dj?.id ? 'DJ' : room.is_admin && <button className="active" onClick={() => mutate(async () => {
+            await request('/dj',{user_id:m.id}); return 'DJ updated';
+          })}>Make DJ</button>}
+        </div>)}
+        <button className="empty" onClick={() => library()}><Library/>My playlists</button>
+      </section>}
+    </main>
+    {notice && <div className="notice" role="status">{notice}</div>}
+    <footer>
+      <div className="monitor">
+        {tab !== 0 && track && <button className="mini" onClick={() => setTab(0)}><Activity size={17}/>{track.title}</button>}
+        <AudioPlayer playbackState={pb} onTrackEnded={() => refresh.current()} eqEnabled={eqEnabled} eqGains={eqGains}/>
       </div>
-
+      <nav>{tabs.map(([label,Icon],i) => <button key={label} aria-current={tab===i?'page':undefined} onClick={() => setTab(i)}>
+        <Icon size={21}/>{label}
+      </button>)}</nav>
+    </footer>
       {/* Playlist Management Modal */}
-      <PlaylistModal
+      <PlaylistModal key={isPlaylistModalOpen ? "open" : "closed"}
         isOpen={isPlaylistModalOpen}
         onClose={() => {
           setIsPlaylistModalOpen(false);

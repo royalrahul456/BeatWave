@@ -26,8 +26,10 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   const [isPlayingLocally, setIsPlayingLocally] = useState(false);
 
   const currentTrack = playbackState?.current_queue_item?.track;
-  const currentTrackId = currentTrack?.id;
-  const audioSrc = currentTrack?.audio_url;
+  const audioSrc = currentTrack?.provider === 'synth'
+    ? '/api/v1/demo/' + encodeURIComponent(currentTrack.provider_track_id) + '.wav' : undefined;
+  const [failed, setFailed] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const isLiveStream = (currentTrack?.duration_ms || 0) === 0;
 
   const lastSyncRef = useRef<{ baseMs: number; receivedAt: number }>({
@@ -41,7 +43,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
       baseMs: playbackState.position_ms || 0,
       receivedAt: performance.now()
     };
-  }, [playbackState?.position_ms, playbackState?.version]);
+  }, [playbackState]);
 
   const getExpectedPositionSeconds = (): number => {
     if (!playbackState) return 0;
@@ -90,77 +92,74 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
       }
 
       if (audioCtxRef.current?.state === 'suspended') {
-        audioCtxRef.current.resume().catch(() => {});
+        audioCtxRef.current.resume().catch(() => setIsAutoplayBlocked(true));
       }
 
       filtersRef.current.forEach((f, i) => {
         f.gain.value = eqEnabled ? (eqGains[i] ?? 0) : 0;
       });
     } catch (_) {
-      // Fallback gracefully if WebAudio cannot attach
+      console.warn("Equalizer unavailable");
     }
   }, [eqEnabled, eqGains, isLiveStream, isPlayingLocally]);
 
+  useEffect(() => () => {
+    void audioCtxRef.current?.close();
+    sourceAttachedRef.current = false;
+  }, []);
+
+  const startAudio = (audio: HTMLAudioElement) => {
+    audio.play().then(() => {
+      setIsAutoplayBlocked(false);
+      setFailed(false);
+      setIsPlayingLocally(true);
+    }).catch(err => {
+      if (err.name === 'AbortError') return;
+      setIsPlayingLocally(false);
+      if (err.name === 'NotAllowedError') setIsAutoplayBlocked(true);
+      else setFailed(true);
+    });
+  };
+
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || !audioSrc) return;
+    if (!audio) return;
+    setFailed(false);
+    setIsAutoplayBlocked(false);
+    setWaiting(false);
+    if (audioSrc) audio.src = audioSrc;
+    else audio.removeAttribute('src');
+    audio.load();
+  }, [audioSrc]);
 
-    // Detect track change and load new audio file immediately
-    if (audio.src !== audioSrc) {
-      if (!isLiveStream && audioSrc.includes('raw.githubusercontent.com')) {
-        audio.crossOrigin = 'anonymous';
-      } else {
-        audio.removeAttribute('crossOrigin');
-      }
-      audio.src = audioSrc;
-      audio.load();
-      audio.currentTime = 0;
-    }
-
-    if (playbackState?.status === 'playing') {
-      if (!isLiveStream) {
-        const expectedSec = getExpectedPositionSeconds();
-        // Seek only when drift exceeds 3 seconds to avoid micro-stutters or jumps
-        if (Math.abs(audio.currentTime - expectedSec) > 3.0) {
-          audio.currentTime = expectedSec;
-        }
-      }
-
-      const playPromise = audio.play();
-      if (playPromise !== undefined) {
-        playPromise
-          .then(() => {
-            setIsAutoplayBlocked(false);
-            setIsPlayingLocally(true);
-          })
-          .catch((err) => {
-            // Autoplay policy prevented playback until user interaction
-            if (err.name === 'NotAllowedError') {
-              setIsAutoplayBlocked(true);
-              setIsPlayingLocally(false);
-            }
-          });
-      }
-    } else {
-      audio.pause();
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !audioSrc || playbackState?.status !== 'playing') {
+      audio?.pause();
       setIsPlayingLocally(false);
-      const posSec = (playbackState?.position_ms || 0) / 1000;
-      if (Math.abs(audio.currentTime - posSec) > 1.0) {
-        audio.currentTime = posSec;
-      }
+      setWaiting(false);
+      setIsAutoplayBlocked(false);
+      return;
     }
-  }, [playbackState?.status, playbackState?.version, currentTrackId, audioSrc]);
+    const target = getExpectedPositionSeconds();
+    const delta = target - audio.currentTime;
+    if (Math.abs(delta) > .65) audio.currentTime = target;
+    audio.playbackRate = Math.abs(delta) > .12 && Math.abs(delta) <= .65
+      ? 1 + Math.sign(delta) * .03 : 1;
+    if (audio.paused && !isAutoplayBlocked && !failed && target < currentTrack.duration_ms / 1000) {
+      startAudio(audio);
+    }
+  }, [playbackState, audioSrc]);
 
   const handleUserUnblock = () => {
     const audio = audioRef.current;
-    if (audio) {
-      const expectedSec = getExpectedPositionSeconds();
-      audio.currentTime = expectedSec;
-      audio.play().then(() => {
-        setIsAutoplayBlocked(false);
-        setIsPlayingLocally(true);
-      });
+    if (!audio) return;
+    if (failed) audio.load();
+    if (audioCtxRef.current?.state === 'suspended') {
+      audioCtxRef.current.resume().catch(() => setFailed(true));
     }
+    audio.currentTime = getExpectedPositionSeconds();
+    startAudio(audio);
   };
 
   const toggleMute = () => {
@@ -174,7 +173,10 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
     <div>
       <audio
         ref={audioRef}
-        src={audioSrc}
+        onError={() => { if (audioSrc) setFailed(true); }}
+        onWaiting={() => setWaiting(true)}
+        onPlaying={() => setWaiting(false)}
+        onCanPlay={() => setWaiting(false)}
         preload="auto"
         onEnded={() => {
           setIsPlayingLocally(false);
@@ -184,14 +186,14 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         }}
       />
 
-      {isAutoplayBlocked && (
-        <div className="fixed top-4 left-4 right-4 z-50 animate-bounce">
+      {(isAutoplayBlocked || failed) && playbackState?.status === 'playing' && (
+        <div className="fixed top-4 left-4 right-4 z-50">
           <button
             onClick={handleUserUnblock}
             className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 text-black font-semibold text-sm flex items-center justify-center gap-2 shadow-cyan-glow"
           >
             <Radio className="w-5 h-5 animate-pulse" />
-            <span>Tap to Join Live Synchronized Audio</span>
+            <span>{failed ? 'Audio unavailable · Retry' : 'Tap to listen'}</span>
           </button>
         </div>
       )}
@@ -201,10 +203,11 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         <div className="flex items-center gap-2">
           <span className={`w-2 h-2 rounded-full ${isPlayingLocally ? 'bg-cyan-400 animate-ping' : 'bg-gray-600'}`} />
           <span className="font-mono uppercase text-[10px] tracking-wider text-cyan-300">
-            {isPlayingLocally ? 'Synced Stream' : 'Ready'}
+            {currentTrack && !audioSrc ? 'Source unavailable' : waiting ? 'Buffering' : isPlayingLocally ? 'Listening' : 'Ready'}
           </span>
         </div>
         <button
+          aria-label={isMuted ? 'Unmute' : 'Mute'}
           onClick={toggleMute}
           className="p-1 rounded-full hover:bg-white/10 text-gray-400 hover:text-cyan-400 transition-colors"
         >

@@ -26,6 +26,9 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         try:
             yield session
             await session.commit()
+            if room_id := session.info.get("notify"):
+                from app.services.ws_manager import ws_manager
+                await ws_manager.broadcast_to_room(room_id, {"type": "room.changed"})
         except Exception:
             await session.rollback()
             raise

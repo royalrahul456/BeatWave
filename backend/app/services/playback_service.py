@@ -42,8 +42,12 @@ class PlaybackService:
         db: AsyncSession,
         room_id: uuid.UUID
     ) -> Optional[PlaybackState]:
+        # Queue writers and playback transitions take locks in the same order.
+        await db.get(MusicRoom, room_id, with_for_update=True)
         result = await db.execute(
             select(PlaybackState)
+            .with_for_update()
+            .execution_options(populate_existing=True)
             .where(PlaybackState.room_id == room_id)
             .options(
                 selectinload(PlaybackState.current_queue_item).selectinload(QueueItem.track),
@@ -70,9 +74,16 @@ class PlaybackService:
         if duration_ms > 0:
             current_pos = PlaybackService.calculate_current_position(playback, duration_ms)
             if current_pos >= duration_ms:
-                success, msg, next_pb = await PlaybackService.skip(db, room_id)
+                # SQLite ignores FOR UPDATE. Claim only the observed generation.
+                claim = await db.execute(
+                    update(PlaybackState)
+                    .where(PlaybackState.room_id == room_id, PlaybackState.version == playback.version)
+                    .values(version=PlaybackState.version)
+                )
+                if not claim.rowcount:
+                    return await PlaybackService.get_state(db, room_id)
+                success, msg, next_pb = await PlaybackService.skip(db, room_id, natural=True)
                 if success and next_pb:
-                    await db.commit()
                     return next_pb
         return playback
 
@@ -142,7 +153,7 @@ class PlaybackService:
         return True, f"Seeked to {clamped_position}ms", playback
 
     @staticmethod
-    async def skip(db: AsyncSession, room_id: uuid.UUID) -> Tuple[bool, str, Optional[PlaybackState]]:
+    async def skip(db: AsyncSession, room_id: uuid.UUID, natural: bool = False) -> Tuple[bool, str, Optional[PlaybackState]]:
         playback = await PlaybackService.get_state(db, room_id)
         if not playback or not playback.current_queue_item:
             return False, "No track to skip", None
@@ -151,7 +162,7 @@ class PlaybackService:
         room = await db.get(MusicRoom, room_id)
 
         # Check loop mode
-        if playback.loop_mode == "track":
+        if natural and playback.loop_mode == "track":
             # Restart same track
             playback.position_ms = 0
             playback.started_at = utc_now()
@@ -265,7 +276,7 @@ class PlaybackService:
             await db.flush()
             return True, f"Shuffled {len(queued_items)} queued tracks", playback
 
-        return True, "Not enough queued tracks to shuffle", playback
+        return False, "Queue at least two upcoming songs to shuffle", playback
 
     @staticmethod
     async def previous(db: AsyncSession, room_id: uuid.UUID) -> Tuple[bool, str, Optional[PlaybackState]]:

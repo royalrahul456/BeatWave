@@ -10,7 +10,6 @@ class ConnectionManager:
         self.active_rooms: Dict[uuid.UUID, List[WebSocket]] = {}
 
     async def connect(self, room_id: uuid.UUID, websocket: WebSocket):
-        await websocket.accept()
         if room_id not in self.active_rooms:
             self.active_rooms[room_id] = []
         self.active_rooms[room_id].append(websocket)

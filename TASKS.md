@@ -83,3 +83,14 @@ Antigravity should update this file as work progresses. Do not mark a task compl
 - [ ] Backups, monitoring, and alerting.
 - [ ] Deployment and rollback documentation.
 - [ ] Production readiness review.
+
+## Room player and bot refresh
+- [x] Black + Cyan player, room members, queue, search, playlists and equalizer.
+- [x] Validate signed Telegram sessions, bot credentials and group roles.
+- [x] Make ordinary requests append and let server snapshots advance playback.
+- [x] Replace external demo sources with four original synthesized instrumentals.
+- [x] Verify production build and simulated narrow WebView navigation in Edge.
+- [ ] Run live multi-device Telegram checks on Android and iOS, including autoplay,
+      network changes, WebGL performance, DJ handoff and group link configuration.
+- [ ] Load-test concurrent PostgreSQL requests and multiple server workers.
+- [ ] Verify licensed catalogue rights and credentials before enabling other sources.
